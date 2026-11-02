@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { debitStatusLabel, debitStatusTone, fosterApplicationStatusLabel, fosterCanHostLabel, fosterHowLongLabel, freeSpots, shiftTypeLabel, type ShiftType } from "@gn/domain";
-import { AnimatedLogo, Badge, Button, Checkbox, ChoiceList, Notice, TextArea, TextField } from "@gn/ui";
+import { AnimatedLogo, Badge, Button, Checkbox, ChoiceList, Modal, MonthCalendar, Notice, TextArea, TextField, addMonths, useModalHistory, type CalendarDay } from "@gn/ui";
 import { errorMessage, useApi } from "../lib/api";
 import { AuthorField, useAuthor } from "../lib/equipa";
 import { preparePhoto } from "../lib/photos";
-import { addDays, dayLabel, lisbonDate, lisbonToUtc, timeLabel, weekRange, weekStart } from "../lib/dates";
+import { dayLabel, lisbonDate, lisbonToUtc, timeLabel } from "../lib/dates";
 import type { Shift, Sponsorship, StoredFosterApplication } from "../lib/types";
 
 type Tab = "calendario" | "novo" | "familias" | "padrinhos";
 
 export function EscalasPage({ today = new Date() }: { today?: Date }) {
   const [tab, setTab] = useState<Tab>("calendario");
+  const [newDate, setNewDate] = useState("");
   return (
     <div className="gn-stack gn-stack--m">
       <h1>Escalas</h1>
@@ -24,53 +25,79 @@ export function EscalasPage({ today = new Date() }: { today?: Date }) {
             ["padrinhos", "Padrinhos"],
           ] as const
         ).map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className="tabs__tab" onClick={() => setTab(key)}>{label}</button>
+          <button key={key} type="button" role="tab" aria-selected={tab === key} className="tabs__tab" onClick={() => { setNewDate(""); setTab(key); }}>{label}</button>
         ))}
       </div>
-      {tab === "calendario" ? <WeekAgenda today={today} /> : tab === "novo" ? <CreateShifts onDone={() => setTab("calendario")} /> : tab === "familias" ? <Fosters /> : <Sponsors />}
+      {tab === "calendario" ? <MonthAgenda today={today} onCreate={(date) => { setNewDate(date); setTab("novo"); }} />
+        : tab === "novo" ? <CreateShifts key={newDate} initialDate={newDate} onDone={() => setTab("calendario")} />
+        : tab === "familias" ? <Fosters /> : <Sponsors />}
     </div>
   );
 }
 
-function WeekAgenda({ today }: { today: Date }) {
+const monthRange = (month: string) => ({ from: lisbonToUtc(`${month}-01`, "00:00"), to: lisbonToUtc(`${addMonths(month, 1)}-01`, "00:00") });
+
+/**
+ * The month on one screen. Days with places to fill are marked; pressing any day opens a window with that day's
+ * shifts (sign up a volunteer, mark presence, remove) and "Criar turno neste dia".
+ */
+function MonthAgenda({ today, onCreate }: { today: Date; onCreate: (date: string) => void }) {
   const api = useApi();
-  const [start, setStart] = useState(weekStart(today));
-  const range = weekRange(start);
-  const query = useQuery({ queryKey: ["shifts", start], queryFn: () => api.shifts(range) });
+  const todayKey = lisbonDate(today.toISOString());
+  const [month, setMonth] = useState(todayKey.slice(0, 7));
+  const [selected, setSelected] = useState<string>();
+  const modal = useModalHistory();
+  const query = useQuery({ queryKey: ["shifts", month], queryFn: () => api.shifts(monthRange(month)) });
 
   const byDay = new Map<string, Shift[]>();
   for (const s of query.data ?? []) {
     const day = lisbonDate(s.startsAt);
     byDay.set(day, [...(byDay.get(day) ?? []), s]);
   }
-  const openPlaces = (query.data ?? []).reduce((n, s) => n + freeSpots(s), 0);
+  const days: Record<string, CalendarDay> = {};
+  for (const [date, list] of byDay) {
+    const free = list.reduce((n, s) => n + freeSpots(s), 0);
+    const count = list.length === 1 ? "1 turno" : `${list.length} turnos`;
+    days[date] = free > 0
+      ? { tone: "open", short: free === 1 ? "1 vaga" : `${free} vagas`, summary: `${count}, ${free === 1 ? "1 vaga por preencher" : `${free} vagas por preencher`}` }
+      : { tone: "full", short: "Completo", summary: `${count}, completo` };
+  }
+  const openPlaces = (query.data ?? []).filter((s) => lisbonDate(s.startsAt) >= todayKey).reduce((n, s) => n + freeSpots(s), 0);
+  const dayShifts = selected ? byDay.get(selected) ?? [] : [];
+  const title = selected ? capital(dayLabel(lisbonToUtc(selected, "12:00"))) : "";
 
   return (
     <div className="gn-stack gn-stack--m">
-      <div className="action-row" role="group" aria-label="Mudar de semana">
-        <Button variant="secondary" onClick={() => setStart(addDays(start, -7))}>← Semana anterior</Button>
-        <Button variant="secondary" onClick={() => setStart(weekStart(today))}>Esta semana</Button>
-        <Button variant="secondary" onClick={() => setStart(addDays(start, 7))}>Semana seguinte →</Button>
-      </div>
-      <h2>Semana de {dayLabel(lisbonToUtc(start, "12:00"))}</h2>
       {query.isPending ? <AnimatedLogo variant="loader" size={110} /> : null}
       {query.isError ? <Notice tone="error" title="Não foi possível carregar">{errorMessage(query.error)}</Notice> : null}
-      {query.data && query.data.length === 0 ? <Notice tone="info" title="Sem turnos nesta semana">Crie turnos no separador “Criar turnos”.</Notice> : null}
-      {query.data && openPlaces > 0 ? <Notice tone="warning" title={`${openPlaces} ${openPlaces === 1 ? "vaga por preencher" : "vagas por preencher"} esta semana`}>Partilhe no grupo de voluntários.</Notice> : null}
-      {[...byDay.entries()].map(([day, shifts]) => (
-        <section key={day} className="gn-stack gn-stack--s" aria-labelledby={`dia-${day}`}>
-          <h3 id={`dia-${day}`} className="day-heading">{dayLabel(shifts[0]!.startsAt)}</h3>
-          {shifts.map((s) => <ShiftCard key={s.id} shift={s} weekKey={start} />)}
-        </section>
-      ))}
+      {query.data && query.data.length === 0 ? <Notice tone="info" title="Sem turnos neste mês">Carregue num dia para criar um turno.</Notice> : null}
+      {query.data && openPlaces > 0 ? <Notice tone="warning" title={`${openPlaces} ${openPlaces === 1 ? "vaga por preencher" : "vagas por preencher"} este mês`}>Partilhe no grupo de voluntários.</Notice> : null}
+      <MonthCalendar
+        label="Calendário dos turnos"
+        month={month}
+        onMonthChange={setMonth}
+        today={todayKey}
+        days={days}
+        allowEmpty
+        onSelectDay={(d) => { setSelected(d); modal.show(); }}
+        legend={[{ tone: "open", label: "Com vagas por preencher" }, { tone: "full", label: "Completo" }]}
+      />
+      <Modal open={modal.open} onClose={modal.hide} title={title}>
+        {dayShifts.length === 0 ? <p>Não há turnos neste dia.</p> : dayShifts.map((s) => <ShiftCard key={s.id} shift={s} monthKey={month} />)}
+        <div className="action-row">
+          <Button variant={dayShifts.length === 0 ? "primary" : "secondary"} onClick={() => { const d = selected!; modal.hide(); onCreate(d); }}>Criar turno neste dia</Button>
+        </div>
+      </Modal>
     </div>
   );
 }
 
-function ShiftCard({ shift, weekKey }: { shift: Shift; weekKey: string }) {
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function ShiftCard({ shift, monthKey }: { shift: Shift; monthKey: string }) {
   const api = useApi();
   const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: ["shifts", weekKey] });
+  const refresh = () => qc.invalidateQueries({ queryKey: ["shifts", monthKey] });
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -122,14 +149,14 @@ const weekdayOptions = [
   [1, "Segunda"], [2, "Terça"], [3, "Quarta"], [4, "Quinta"], [5, "Sexta"], [6, "Sábado"], [0, "Domingo"],
 ] as const;
 
-function CreateShifts({ onDone }: { onDone: () => void }) {
+function CreateShifts({ onDone, initialDate = "" }: { onDone: () => void; initialDate?: string }) {
   const api = useApi();
   const qc = useQueryClient();
   const [mode, setMode] = useState<"um" | "semanal">("um");
   const [type, setType] = useState<ShiftType>("limpeza");
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("Gatil, Santa Marta de Portuzelo");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(initialDate);
   const [until, setUntil] = useState("");
   const [startTime, setStartTime] = useState("10:00");
   const [endTime, setEndTime] = useState("12:00");

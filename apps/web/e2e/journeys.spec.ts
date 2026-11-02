@@ -272,9 +272,12 @@ test("volunteer finds a free shift from Ajudar and signs up", async ({ page }) =
   await expect(page).toHaveURL(/\/ajudar\/voluntariado$/);
   await page.getByRole("link", { name: "Ver turnos livres e inscrever-me" }).first().click();
   await expect(page).toHaveURL(/\/ajudar\/turnos$/);
-  // Days are headings, so screen readers can jump from day to day.
-  await expect(page.getByRole("heading", { level: 2, name: "Quinta-feira, 5 de novembro" })).toBeVisible();
-  const shift = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Levar a Pimenta à revisão" }) });
+  // A month calendar: days with free shifts are buttons that say the full date and how many shifts.
+  const calendar = page.getByRole("group", { name: "Calendário dos turnos" });
+  await expect(calendar.getByText("Novembro de 2026")).toBeVisible();
+  await calendar.getByRole("button", { name: "quinta-feira, 5 de novembro: 1 turno com lugar" }).click();
+  const shift = page.getByRole("dialog", { name: "Quinta-feira, 5 de novembro" });
+  await expect(shift.getByRole("heading", { name: "Levar a Pimenta à revisão" })).toBeVisible();
   await expect(shift.getByText("Falta 1 pessoa")).toBeVisible();
   await shift.getByRole("button", { name: "Quero ajudar neste turno" }).click();
   await shift.getByRole("button", { name: "Confirmar inscrição" }).click();
@@ -457,7 +460,8 @@ test.describe("no gatil: the volunteer's shift", () => {
     await expect(card).toBeInViewport();
     await card.getByRole("link", { name: "Abrir o meu turno no gatil" }).click();
     await expect(page).toHaveURL(/\/conta\/gatil/);
-    await page.getByRole("button", { name: /Inscrever-me neste turno/ }).first().click();
+    await page.getByRole("group", { name: "Calendário dos turnos no gatil" }).getByRole("button", { name: /lugares? livres?$/ }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: /Inscrever-me neste turno/ }).first().click();
     await expect(page.getByText("Está inscrito. Já pode ver os gatos e as doses desse turno.")).toBeVisible();
     await expect(page.getByRole("heading", { name: /Medicação (durante o seu turno|no dia do seu turno)/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Como tratar de cada gato" })).toBeVisible();

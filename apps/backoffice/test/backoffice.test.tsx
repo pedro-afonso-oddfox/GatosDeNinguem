@@ -73,10 +73,14 @@ describe("SEO", () => {
 });
 
 describe("Escalas", () => {
-  it("shows the week with free places, signs up a volunteer and marks presence", async () => {
+  it("shows the month with free places, opens a day, signs up a volunteer and marks presence", async () => {
     const user = userEvent.setup();
     const { container } = renderAt("/escalas");
-    const shift = await screen.findByRole("article", { name: /Levar a Pimenta à revisão/ });
+    const calendar = await screen.findByRole("group", { name: "Calendário dos turnos" });
+    expect(within(calendar).getByText("Novembro de 2026")).toBeInTheDocument();
+    await user.click(await within(calendar).findByRole("button", { name: /^quinta-feira, 5 de novembro: 1 turno, 1 vaga por preencher$/ }));
+    const day = screen.getByRole("dialog", { name: "Quinta-feira, 5 de novembro" });
+    const shift = within(day).getByRole("article", { name: /Levar a Pimenta à revisão/ });
     expect(within(shift).getByText("1 vaga")).toBeInTheDocument();
     await user.click(within(shift).getByRole("button", { name: "Inscrever voluntário" }));
     await user.type(within(shift).getByLabelText("Nome"), "Luís Costa");
@@ -100,7 +104,18 @@ describe("Escalas", () => {
     await user.type(screen.getByLabelText("A partir de"), "2026-11-02");
     await user.type(screen.getByLabelText(/^Até/), "2026-11-30");
     await user.click(screen.getByRole("button", { name: "Criar série de turnos" }));
-    expect(await screen.findAllByText("Limpeza de quarta")).not.toHaveLength(0);
+    await user.click(await screen.findByRole("button", { name: /^quarta-feira, 4 de novembro: 1 turno/ }));
+    expect(within(screen.getByRole("dialog", { name: "Quarta-feira, 4 de novembro" })).getByText("Limpeza de quarta")).toBeInTheDocument();
+  });
+
+  it("creates a shift on an empty day straight from the calendar", async () => {
+    const user = userEvent.setup();
+    renderAt("/escalas");
+    await user.click(await screen.findByRole("button", { name: /^terça-feira, 10 de novembro$/ }));
+    const day = screen.getByRole("dialog", { name: "Terça-feira, 10 de novembro" });
+    expect(within(day).getByText("Não há turnos neste dia.")).toBeInTheDocument();
+    await user.click(within(day).getByRole("button", { name: "Criar turno neste dia" }));
+    expect(screen.getByLabelText("Dia")).toHaveValue("2026-11-10");
   });
 
   it("flags godparents waiting for news", async () => {
