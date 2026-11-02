@@ -1,21 +1,39 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import {
+  afterRun,
+  appealTrigger,
+  autoApprove,
+  catPromotionKey,
   channelProblem,
+  draftAppealPromotion,
+  draftCatPromotion,
   draftPromotion,
   editPromotion,
-  eventSubscribers,
+  isAppealPost,
   isDue,
+  isPostableCat,
+  lastShownBy,
+  longestWaiting,
+  nextAtHour,
+  nextSlot,
   pendingChannels,
-  postUrl,
+  pickCat,
   promotionChannelLabel,
   promotionChannels,
-  statusAfterRun,
+  promotionEnd,
+  promotionUrl,
+  refreshCatPromotion,
+  socialRulesSchema,
+  subscribersFor,
+  syncAppealPromotion,
   syncPromotion,
+  type Cat,
   type ChannelResult,
   type Post,
   type Promotion,
   type PromotionChannel,
   type PromotionEdit,
+  type SocialRules,
 } from "@gn/domain";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { ApiOptions, PromotionMessage } from "../common/options";
@@ -30,7 +48,16 @@ const NOT_SET_UP: Record<PromotionChannel, string> = {
   email: "O envio de emails ainda não está ligado ao site.",
 };
 
-/** Event promotions: drafts follow the events, managers approve, and approved ones go out on the day. */
+/** Daily cat publications: one per slot of the trigger. */
+const DAILY = ["gato-do-dia", "a-espera"] as const;
+/** How late a daily publication may still go out. */
+const DAILY_LATE_MS = 6 * 3_600_000;
+
+/**
+ * Social network publications. Events and help requests follow their news posts; the automatic triggers
+ * (gato do dia, gato novo, final feliz, à espera) follow the cats. Managers approve what the triggers do
+ * not approve on their own, and approved publications go out (and come back, if they repeat) on their own.
+ */
 export class PromotionService {
   private running = false;
   constructor(private readonly options: ApiOptions) {}
@@ -61,36 +88,141 @@ export class PromotionService {
     return p;
   }
 
-  /** Called after an event is created or edited. */
+  rules() { return this.repo.getSocialRules(); }
+
+  /** Saves the triggers. Daily publications not yet out are made again with the new day, time and channels. */
+  async saveRules(rules: SocialRules) {
+    const saved = await this.repo.saveSocialRules(socialRulesSchema.parse(rules));
+    const at = this.now().toISOString();
+    for (const p of await this.repo.listPromotions())
+      if ((DAILY as readonly string[]).includes(p.source) && (p.status === "rascunho" || p.status === "aprovada") && !p.edited)
+        await this.repo.savePromotion({ ...p, status: "cancelada", note: "Os gatilhos mudaram.", updatedAt: at });
+    await this.plan();
+    return saved;
+  }
+
+  private async catOf(id?: string) {
+    return id ? this.repo.getCat(id) : undefined;
+  }
+
+  /** Called after a news post is created or edited: events and help requests get their publication. */
   async postSaved(post: Post) {
-    const current = await this.repo.getPromotionByPost(post.id);
+    const current = await this.repo.getPromotionBySource(post.id);
+    const rules = await this.repo.getSocialRules();
     const ctx = { siteUrl: this.siteUrl, now: this.now() };
-    if (!current) {
-      const draft = draftPromotion(post, { ...ctx, id: randomUUID() });
-      // The association has no TikTok account yet: it joins the defaults once it is connected.
-      if (draft && this.options.promotionPublishers?.tiktok) draft.channels = [...draft.channels.filter((c) => c !== "email"), "tiktok", "email"];
-      if (draft) await this.repo.savePromotion(draft);
+    if (isAppealPost(post) || current?.source === "apelo") {
+      const rule = rules[appealTrigger[post.appeal?.kind ?? "falta-recursos"]];
+      const cat = await this.catOf(post.appeal?.catId);
+      if (!current) {
+        const draft = rule.on ? draftAppealPromotion(post, { ...ctx, id: randomUUID(), rule, cat }) : undefined;
+        if (draft) await this.repo.savePromotion(draft);
+        return;
+      }
+      const next = syncAppealPromotion(current, post, { ...ctx, rule, cat });
+      if (next !== current) await this.repo.savePromotion(next);
       return;
     }
-    const next = syncPromotion(current, post, ctx);
+    const rule = rules.evento;
+    if (!current) {
+      if (!rule.on) return;
+      let draft = draftPromotion(post, { ...ctx, id: randomUUID(), rule });
+      if (!draft) return;
+      // The association has no TikTok account yet: it joins the defaults once it is connected.
+      if (this.options.promotionPublishers?.tiktok && !draft.channels.includes("tiktok")) draft.channels = [...draft.channels.filter((c) => c !== "email"), "tiktok", ...draft.channels.filter((c) => c === "email")];
+      if (rule.autoApprove) draft = autoApprove(draft, ctx.now);
+      await this.repo.savePromotion(draft);
+      return;
+    }
+    const next = syncPromotion(current, post, { ...ctx, rule });
     if (next !== current) await this.repo.savePromotion(next);
   }
 
-  /** Drafts promotions for events saved before this feature, or loaded as demo content. */
+  /** Drafts promotions for events saved before this feature, or loaded as demo content, and plans the cat publications. */
   async draftMissing() {
-    for (const post of await this.repo.listPosts()) if (!(await this.repo.getPromotionByPost(post.id))) await this.postSaved(post);
+    for (const post of await this.repo.listPosts()) if (!(await this.repo.getPromotionBySource(post.id))) await this.postSaved(post);
+    await this.plan();
   }
 
   async postDeleted(postId: string) {
-    const current = await this.repo.getPromotionByPost(postId);
+    const current = await this.repo.getPromotionBySource(postId);
     if (current && ["rascunho", "aprovada"].includes(current.status))
-      await this.repo.savePromotion({ ...current, status: "cancelada", note: "O evento foi apagado.", updatedAt: this.now().toISOString() });
+      await this.repo.savePromotion({ ...current, status: "cancelada", note: current.source === "apelo" ? "O pedido foi apagado." : "O evento foi apagado.", updatedAt: this.now().toISOString() });
+  }
+
+  /**
+   * Called after a cat is created or edited: "gato novo" the first time it needs a family, a godparent or a foster
+   * home; "final feliz" when it is adopted. Publications about it that have not gone out follow the changes.
+   * Never makes saving the cat fail.
+   */
+  async catSaved(before: Cat | undefined, cat: Cat) {
+    try {
+      const rules = await this.repo.getSocialRules();
+      const now = this.now();
+      const ctx = { siteUrl: this.siteUrl, now };
+      for (const p of await this.repo.listPromotions()) {
+        if (p.catId !== cat.id) continue;
+        const next = refreshCatPromotion(p, cat, ctx);
+        if (next !== p) await this.repo.savePromotion(next);
+      }
+      const make = async (source: "gato-novo" | "final-feliz") => {
+        const rule = rules[source];
+        if (!rule.on || (await this.repo.getPromotionBySource(catPromotionKey(source, cat.id)))) return;
+        await this.repo.savePromotion(draftCatPromotion(source, cat, nextAtHour(rule, now), { ...ctx, id: randomUUID(), rule }));
+      };
+      if (isPostableCat(cat) && (!before || !isPostableCat(before))) await make("gato-novo");
+      if (cat.status === "adotado" && before?.status !== "adotado") await make("final-feliz");
+      await this.plan();
+    } catch (err) {
+      console.error(`Could not plan the social posts for ${cat.slug}`, err);
+    }
+  }
+
+  /**
+   * A daily publication is about its day: unapproved by then, or more than a few hours late (the server was
+   * asleep), it is dropped and tomorrow's takes its place.
+   */
+  private async dropMissed() {
+    const now = this.now();
+    const at = now.toISOString();
+    for (const p of await this.repo.listPromotions()) {
+      if (!(DAILY as readonly string[]).includes(p.source)) continue;
+      const late = now.getTime() - new Date(p.scheduledFor).getTime();
+      if (p.status === "rascunho" && late > 0) await this.repo.savePromotion({ ...p, status: "cancelada", note: "Não foi aprovada a tempo.", updatedAt: at });
+      else if (p.status === "aprovada" && late > DAILY_LATE_MS) await this.repo.savePromotion({ ...p, status: "cancelada", note: "Não saiu no dia certo (o servidor estava parado).", updatedAt: at });
+    }
+  }
+
+  /**
+   * Makes sure the next daily publications exist (so managers see tomorrow's cat in the list), and drops daily
+   * drafts nobody approved in time.
+   */
+  async plan() {
+    const rules = await this.repo.getSocialRules();
+    const now = this.now();
+    await this.dropMissed();
+    const promotions = await this.repo.listPromotions();
+    const cats = await this.repo.listCats();
+    for (const source of DAILY) {
+      const rule = rules[source];
+      const slot = nextSlot(rule, now);
+      if (!slot) continue;
+      if (promotions.some((p) => p.source === source && p.scheduledFor === slot && p.status !== "cancelada")) continue;
+      const cat = pickCat(source === "a-espera" ? longestWaiting(cats) : cats, lastShownBy(promotions, source));
+      if (!cat) continue;
+      // The same cat may come back for a slot whose publication was cancelled (the triggers changed): reuse it.
+      const same = promotions.find((p) => p.sourceKey === catPromotionKey(source, cat.id, slot));
+      if (same && same.status !== "cancelada") continue;
+      const p = await this.repo.savePromotion(draftCatPromotion(source, cat, slot, { siteUrl: this.siteUrl, now, id: same?.id ?? randomUUID(), rule }));
+      promotions.push(p);
+    }
   }
 
   async edit(id: string, edit: PromotionEdit) {
     const p = await this.get(id);
     if (!["rascunho", "aprovada", "cancelada"].includes(p.status)) throw new ConflictException("Esta promoção já foi publicada e não pode ser alterada.");
-    if (edit.scheduledFor && new Date(edit.scheduledFor) >= new Date(p.eventStartsAt)) throw new BadRequestException("A promoção tem de sair antes do evento.");
+    const end = edit.until === null ? undefined : edit.until ?? promotionEnd(p);
+    if (edit.scheduledFor && p.source === "evento" && end && new Date(edit.scheduledFor) >= new Date(end)) throw new BadRequestException("A promoção tem de sair antes do evento.");
+    if (edit.scheduledFor && p.source !== "evento" && end && new Date(edit.scheduledFor) >= new Date(end)) throw new BadRequestException("O primeiro dia tem de ser antes do último.");
     return this.view(await this.repo.savePromotion(editPromotion(p, edit, this.now())));
   }
 
@@ -105,7 +237,8 @@ export class PromotionService {
   async backToDraft(id: string) {
     const p = await this.get(id);
     if (!["aprovada", "cancelada"].includes(p.status)) throw new ConflictException("Esta promoção já não pode voltar a rascunho.");
-    if (new Date(p.eventStartsAt) <= this.now()) throw new ConflictException("O evento já passou.");
+    const end = promotionEnd(p);
+    if (end && new Date(end) <= this.now()) throw new ConflictException(p.source === "evento" ? "O evento já passou." : "Esta publicação já terminou.");
     return this.view(await this.repo.savePromotion({ ...p, status: "rascunho", approvedAt: undefined, updatedAt: this.now().toISOString() }));
   }
 
@@ -124,14 +257,16 @@ export class PromotionService {
     return this.view(await this.publish({ ...p, approvedAt: p.approvedAt ?? at }));
   }
 
-  /** Publishes every approved promotion whose day has come. Runs on a timer and from an external cron. */
+  /** Publishes every approved promotion whose day has come, then plans the next daily ones. Runs on a timer and from an external cron. */
   async runDue() {
     if (this.running) return { published: 0 };
     this.running = true;
     try {
       const now = this.now();
+      await this.dropMissed();
       const due = (await this.repo.listPromotions()).filter((p) => isDue(p, now));
       for (const p of due) await this.publish(p);
+      await this.plan();
       return { published: due.length };
     } finally {
       this.running = false;
@@ -163,19 +298,16 @@ export class PromotionService {
         results[channel] = { ok: false, at, error: err instanceof Error ? err.message : String(err) };
       }
     }
-    current = { ...current, results };
-    const status = statusAfterRun(current);
-    const at = this.now().toISOString();
-    return this.repo.savePromotion({ ...current, status, publishedAt: status === "publicada" ? at : current.publishedAt, updatedAt: at });
+    return this.repo.savePromotion(afterRun({ ...current, results }, this.now()));
   }
 
   private async message(p: Promotion): Promise<PromotionMessage> {
     const wantsEmail = p.channels.includes("email");
-    const subscribers = wantsEmail ? eventSubscribers(await this.repo.listNewsletterSignups()) : [];
+    const subscribers = wantsEmail ? subscribersFor(p.source, await this.repo.listNewsletterSignups()) : [];
     return {
       text: p.text,
       imageUrl: p.imageUrl ? (p.imageUrl.startsWith("/") ? `${this.siteUrl}${p.imageUrl}` : p.imageUrl) : undefined,
-      link: postUrl({ slug: p.postSlug }, this.siteUrl),
+      link: promotionUrl(p, this.siteUrl),
       emailSubject: p.emailSubject,
       emailBody: p.emailBody,
       recipients: subscribers.map((s) => ({ email: s.email, unsubscribeUrl: this.unsubscribeUrl(s.email) })),

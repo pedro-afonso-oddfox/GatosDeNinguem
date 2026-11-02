@@ -1,4 +1,28 @@
-# Promoção automática de eventos
+# Publicações automáticas nas redes sociais
+
+Em **Gestão › Redes sociais** há três separadores:
+
+- **Agenda**: tudo o que vai sair (e o que já saiu), com o botão para rever e aprovar o que precisa de OK.
+- **Pedidos de ajuda**: emergência veterinária, falta de recursos no gatil e voluntários para limpeza. Cada pedido fica nas notícias do site e sai nas redes sociais no primeiro dia, volta a sair de tantos em tantos dias e para no último dia ou quando é marcado como **resolvido**.
+- **Gatilhos**: o que o site publica sozinho. Cada gatilho tem dia de início, hora, de quantos em quantos dias volta a sair, canais e se sai sem aprovação.
+
+| Gatilho | Quando sai | Por omissão |
+| --- | --- | --- |
+| Gato do dia | Todos os dias um gato diferente (para adoção, ou a recuperar e à procura de padrinho ou família temporária). Só repete quando já saíram todos; os gatos que esperam há mais tempo vão primeiro e os novos entram logo na vez. | 18h00, todos os dias, sem aprovação |
+| Gato novo no gatil | Quando um gato fica para adoção ou começa a precisar de padrinho/FAT (uma vez por gato). | 12h00, repete 1 vez uma semana depois |
+| Eventos | Notícias do tipo Evento: começa uns dias antes e repete até ao dia. O email aos subscritores só sai uma vez. | 7 dias antes, de 3 em 3 dias, com aprovação |
+| Emergência veterinária / Falta de recursos / Voluntários para limpeza | Quando se cria o pedido (criar o pedido já é a aprovação). | De 2, 4 e 2 em 2 dias |
+| Final feliz | Quando um gato é adotado. | Com aprovação (por causa das fotografias da família) |
+| À espera há mais tempo | Um dos 5 gatos que esperam há mais tempo, à vez. | Desligado; semanal às 11h00 |
+
+Regras que convém saber:
+
+- O que sai sozinho deixa de fora os canais que não podem sair tal como está (por exemplo a Instagram sem fotografia JPG) e diz porquê. As fotografias carregadas no back office já são JPG.
+- O gato do dia que não saiu no dia (servidor parado mais de 6 horas, ou não aprovado a tempo) é cancelado em vez de sair atrasado.
+- Se um gato deixar de estar disponível, as publicações dele que ainda não saíram são canceladas e outro gato toma o lugar.
+- Mudar a hora ou os dias de um gatilho refaz as próximas publicações diárias.
+
+## Promoção de eventos
 
 Quando a equipa publica uma notícia do tipo **Evento** com dia, hora e local, o site prepara sozinho a promoção:
 
@@ -7,8 +31,8 @@ Quando a equipa publica uma notícia do tipo **Evento** com dia, hora e local, o
 - uma publicação de fotografia no TikTok, quando a associação tiver conta (até lá fica por ligar);
 - um email aos subscritores da newsletter que escolheram "eventos" (ou que não escolheram nenhum tema).
 
-Tudo sai **uma semana antes do evento** (ou logo, se o evento for daqui a menos de uma semana).
-Um gestor revê o texto e a fotografia uma vez em **Gestão › Promoção** e carrega em **Aprovar**. A partir daí sai sozinho no dia.
+Por omissão sai **uma semana antes do evento** e volta a sair de 3 em 3 dias até ao dia (muda-se em Gatilhos ou em cada evento) (ou logo, se o evento for daqui a menos de uma semana).
+Um gestor revê o texto e a fotografia uma vez em **Gestão › Redes sociais** e carrega em **Aprovar**. A partir daí sai sozinho no dia.
 Se o evento mudar de dia ou de local depois de aprovado, a promoção volta a "Por aprovar" com o texto atualizado.
 Se algum canal falhar (por exemplo, o token da Meta expirou), os outros saem na mesma e o que falhou fica marcado com o motivo e um botão **Tentar de novo**.
 
@@ -40,7 +64,7 @@ Feito por quem é administrador da Página de Facebook da associação.
    - `META_IG_USER_ID`: o id da Instagram;
    - `META_PAGE_TOKEN`: o token do passo 4.
 
-Basta um dos ids para ligar só esse canal. Em **Gestão › Promoção** aparece o que ainda falta ligar.
+Basta um dos ids para ligar só esse canal. Em **Gestão › Redes sociais** aparece o que ainda falta ligar.
 
 > O ambiente de testes no Render publica nas contas verdadeiras se lá puser estes valores. Para experimentar sem publicar, deixe-os vazios: a promoção fica marcada "Com erros: ainda não está ligado" e pode ver tudo o resto a funcionar.
 

@@ -119,10 +119,14 @@ describe.runIf(Boolean(url))("PrismaContentRepository", () => {
     expect((await repo.listNewsletterSignups()).some((s) => s.email === "sair@b.pt")).toBe(false);
 
     const at = new Date().toISOString();
-    const promo = { id: "pr-1", postId: "post-2", postTitle: "Open Day", postSlug: "open-day-novembro", eventStartsAt: "2026-11-15T10:00:00.000Z", scheduledFor: "2026-11-08T10:00:00.000Z", status: "rascunho" as const, channels: ["email" as const], text: "Olá", emailSubject: "Olá", emailBody: "Olá", edited: false, results: {}, createdAt: at, updatedAt: at };
+    const promo = { id: "pr-1", source: "evento" as const, timesPublished: 0, postId: "post-2", postTitle: "Open Day", postSlug: "open-day-novembro", eventStartsAt: "2026-11-15T10:00:00.000Z", scheduledFor: "2026-11-08T10:00:00.000Z", status: "rascunho" as const, channels: ["email" as const], text: "Olá", emailSubject: "Olá", emailBody: "Olá", edited: false, results: {}, createdAt: at, updatedAt: at };
     await repo.savePromotion(promo);
     await repo.savePromotion({ ...promo, status: "aprovada" });
-    expect((await repo.getPromotionByPost("post-2"))?.status).toBe("aprovada");
+    expect((await repo.getPromotionBySource("post-2"))?.status).toBe("aprovada");
     expect((await repo.listPromotions()).length).toBe(1);
+    expect((await repo.getSocialRules())["gato-do-dia"].hour).toBe("18:00");
+    const rules = await repo.getSocialRules();
+    await repo.saveSocialRules({ ...rules, "gato-do-dia": { ...rules["gato-do-dia"], hour: "09:30" } });
+    expect((await repo.getSocialRules())["gato-do-dia"].hour).toBe("09:30");
   });
 });

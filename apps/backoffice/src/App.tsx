@@ -28,7 +28,7 @@ const nav: { href: string; label: string; feature?: keyof FeatureFlags }[] = [
   { href: "/gatos", label: "Gatos" },
   { href: "/fotos", label: "Fotos do gatil" },
   { href: "/noticias", label: "Notícias" },
-  { href: "/promocao", label: "Promoção" },
+  { href: "/promocao", label: "Redes sociais" },
   { href: "/avisos", label: "Avisos" },
   { href: "/pedidos", label: "Pedidos" },
   { href: "/loja", label: "Loja" },
