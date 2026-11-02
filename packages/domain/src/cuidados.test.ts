@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   appointmentAlert,
+  noteSeenAt,
+  noteUrgency,
+  noteWhenProblem,
+  withUrgency,
   catLocationSchema,
   isMedicationActive,
   locationChangeAlert,
@@ -9,6 +13,7 @@ import {
   medicationInputSchema,
   medicationRound,
   noteAlert,
+  relevantAlerts,
   overdueDoses,
   timesLabel,
   transportWindow,
@@ -127,5 +132,33 @@ describe("notes and alerts", () => {
 
   it("keeps demo medication consistent", () => {
     expect(seedMedications.every((m) => m.times.every((t) => /^\d{2}:\d{2}$/.test(t)))).toBe(true);
+  });
+});
+
+describe("comments about any cat", () => {
+  it("keeps 'important' in step with the urgency, and reads older notes", () => {
+    expect(withUrgency({ urgency: "urgente" as const })).toMatchObject({ urgency: "urgente", important: true });
+    expect(withUrgency({ urgency: "normal" as const, important: true })).toMatchObject({ urgency: "normal", important: false });
+    expect(withUrgency({ important: true })).toMatchObject({ urgency: "importante" });
+    expect(noteUrgency({ important: false })).toBe("normal");
+  });
+
+  it("an urgent comment reaches every volunteer, a normal one only those looking after the cat", () => {
+    const urgent = noteAlert("Mia", { text: "Coxeia.", important: true, urgency: "urgente", area: "colonia", photos: ["a", "b"] });
+    expect(urgent).toEqual({ kind: "nota", message: "URGENTE: Sobre Mia (Colónia): “Coxeia.” Com 2 fotografias.", important: true, urgent: true });
+    const base = { id: "x", catId: "cat-2", catName: "Mia", by: { name: "Ana" }, createdAt: "2026-11-02T10:00:00.000Z" };
+    const ctx = { catIds: new Set<string>(), tasks: [], since: "2026-11-01T00:00:00.000Z" };
+    expect(relevantAlerts([{ ...base, ...urgent }], ctx)).toHaveLength(1);
+    expect(relevantAlerts([{ ...base, ...noteAlert("Mia", { text: "Comeu.", important: false }) }], ctx)).toHaveLength(0);
+  });
+
+  it("the time seen must not be in the future nor more than a week ago", () => {
+    const now = new Date("2026-11-02T10:00:00.000Z");
+    expect(noteWhenProblem({}, now)).toBeUndefined();
+    expect(noteWhenProblem({ date: "2026-11-02", time: "09:30" }, now)).toBeUndefined();
+    expect(noteWhenProblem({ date: "2026-11-02" }, now)).toBe("Indique a data e a hora.");
+    expect(noteWhenProblem({ date: "2026-11-02", time: "11:00" }, now)).toBe("A data e a hora não podem ser no futuro.");
+    expect(noteWhenProblem({ date: "2026-10-20", time: "11:00" }, now)).toBe("Só pode comentar o que viu na última semana.");
+    expect(noteSeenAt({ createdAt: "2026-07-02T10:00:00.000Z" })).toEqual({ date: "2026-07-02", time: "11:00" });
   });
 });

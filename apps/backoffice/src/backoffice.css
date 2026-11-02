@@ -73,6 +73,9 @@
 .alert--new { border-left: 4px solid var(--gn-accent); background: var(--gn-accent-soft); }
 .alert__new { padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--gn-accent); font-weight: 700; font-size: var(--gn-text-s); }
 .note--important { border-left: 4px solid var(--gn-warning); }
+.note--urgente { border-left-color: var(--gn-urgent); background: #fdf1f0; }
+.note__photos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.note__photos img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: var(--gn-radius-s); }
 details summary { cursor: pointer; font-weight: 650; min-height: var(--gn-target); display: flex; align-items: center; }
 .care-card__task { padding: 0.4rem 0.6rem; border-left: 4px solid var(--gn-accent); background: var(--gn-accent-soft); border-radius: 6px; }
 .help-requests { padding: var(--gn-space-m); border: 2px solid var(--gn-ink); border-radius: var(--gn-radius); }

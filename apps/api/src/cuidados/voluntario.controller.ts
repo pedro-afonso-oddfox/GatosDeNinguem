@@ -1,4 +1,5 @@
-import { Body, ConflictException, Controller, ForbiddenException, NotFoundException, Get, Headers, HttpCode, Inject, Param, Post, Put } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, NotFoundException, Get, Headers, HttpCode, Inject, Param, Post, Put, Req } from "@nestjs/common";
+import type { FastifyRequest } from "fastify";
 import {
   buildVolunteerCare,
   canHandleDose,
@@ -9,15 +10,16 @@ import {
   careNotificationPrefsSchema,
   defaultCarePrefs,
   lisbonNow,
-  noteAlert,
   visitNoteInputSchema,
   volunteerDuty,
   type Author,
   type VolunteerCare,
 } from "@gn/domain";
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
+import type { PhotoStore } from "../media/photo-store";
+import { photoStoreFor, storeUpload, uploadedPhotoPattern } from "../media/uploads.controller";
 import { volunteerIdFromPhone } from "../common/volunteer";
 import { PatinhasService } from "../patinhas/service";
 import { CareService } from "./care.service";
@@ -30,7 +32,14 @@ const doseSchema = z.object({ medicationId: z.string(), date: z.string().regex(/
  */
 @Controller("conta/eu/cuidados")
 export class VoluntarioCuidadosController {
-  constructor(@Inject(PatinhasService) private readonly patinhas: PatinhasService, @Inject(CareService) private readonly care: CareService) {}
+  private readonly photos: PhotoStore;
+  constructor(
+    @Inject(PatinhasService) private readonly patinhas: PatinhasService,
+    @Inject(CareService) private readonly care: CareService,
+    @Inject(API_OPTIONS) private readonly options: ApiOptions,
+  ) {
+    this.photos = photoStoreFor(options);
+  }
   private get repo() { return this.care.repo; }
 
   private async context(auth: string | undefined) {
@@ -143,12 +152,21 @@ export class VoluntarioCuidadosController {
     this.requireVolunteer(ctx.duty);
     const input = parseBody(visitNoteInputSchema, body);
     const cat = await this.care.cat(input.catId);
+    if (cat.status === "adotado") throw new NotFoundException("Gato não encontrado.");
     const transporting = ctx.duty.transports.some((s) => s.catSlug === cat.slug);
     if (!ctx.duty.isToday && !transporting) throw new ForbiddenException("Pode deixar comentários no dia do seu turno.");
-    const note = { ...input, id: randomUUID(), by: ctx.by, createdAt: this.care.now().toISOString() };
-    await this.repo.saveVisitNote(note);
-    await this.care.raise(cat, noteAlert(cat.name, note), ctx.by);
-    return note;
+    if (input.photos?.some((p) => !uploadedPhotoPattern.test(p))) throw new BadRequestException("Envie as fotografias por esta página.");
+    // The author always comes from the session, never from what was typed.
+    return this.care.addNote(cat, input, ctx.by);
+  }
+
+  /** A photo for a comment, taken or chosen on the phone and already made smaller there. */
+  @Post("fotos")
+  @HttpCode(201)
+  async photo(@Headers("authorization") auth: string | undefined, @Body() body: unknown, @Req() req: FastifyRequest) {
+    const ctx = await this.context(auth);
+    this.requireVolunteer(ctx.duty);
+    return storeUpload(this.photos, body, this.options.publicUrl ?? `${req.protocol}://${req.headers.host}`);
   }
 
   @Post("vistas")

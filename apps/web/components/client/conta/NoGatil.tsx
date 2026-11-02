@@ -18,6 +18,7 @@ import {
 } from "@gn/domain";
 import { Badge, Button, Checkbox, Notice, TextArea } from "@gn/ui";
 import { CUIDADOS_EVENT, cuidadosClient, tryAsDemoVolunteer, type DoseRef } from "@/lib/cuidados";
+import { CommentWindow, NoteCard, TeamComments, useCommentWindow } from "./ComentarGato";
 
 const dayLong = new Intl.DateTimeFormat("pt-PT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Lisbon" });
 const dayShort = new Intl.DateTimeFormat("pt-PT", { day: "numeric", month: "short", timeZone: "Europe/Lisbon" });
@@ -38,6 +39,7 @@ export function NoGatil() {
   const client = cuidadosClient();
   const [care, setCare] = useState<VolunteerCare | null | "a-carregar" | "erro">("a-carregar");
   const [flash, setFlash] = useState<Flash>(null);
+  const comment = useCommentWindow();
 
   const load = useCallback(async () => {
     try { setCare(await client.overview()); } catch { setCare("erro"); }
@@ -95,9 +97,11 @@ export function NoGatil() {
         <section className="gn-stack gn-stack--m" aria-labelledby="gatil-gatos">
           <h2 id="gatil-gatos">Como tratar de cada gato</h2>
           <p className="small muted">Só os gatos que precisam de algo especial. Os outros: comida, água, limpeza e mimos.</p>
-          <div className="gatil__gatos">{care.cats.map((g) => <CatGuideCard key={g.cat.id} guide={g} canComment={care.isToday} act={act} />)}</div>
+          <div className="gatil__gatos">{care.cats.map((g) => <CatGuideCard key={g.cat.id} guide={g} onComment={care.isToday ? () => comment.showFor(g.cat.id) : undefined} />)}</div>
         </section>
       ) : null}
+      <TeamComments notes={care.recentNotes} canComment={care.isToday} onComment={() => comment.showFor()} />
+      <CommentWindow open={comment.open} onClose={comment.hide} cats={care.commentCats} catId={comment.catId} me={care.me} act={act} />
       {care.transports.length > 0 ? (
         <section className="gn-stack gn-stack--m" aria-labelledby="gatil-transportes">
           <h2 id="gatil-transportes">Idas ao veterinário</h2>
@@ -108,7 +112,7 @@ export function NoGatil() {
               {t.appointment ? <p>Consulta às {hour.format(new Date(t.appointment.startsAt))} em {t.appointment.clinic}. {t.appointment.reason}</p> : null}
               {t.appointment?.notes ? <p className="gatil__importante">{t.appointment.notes}</p> : null}
               {t.shift.notes ? <p>{t.shift.notes}</p> : null}
-              {t.guide ? <CatGuideCard guide={t.guide} canComment act={act} nested /> : null}
+              {t.guide ? <CatGuideCard guide={t.guide} onComment={() => comment.showFor(t.guide!.cat.id)} nested /> : null}
             </article>
           ))}
         </section>
@@ -230,21 +234,10 @@ function HelpRequests({ care, act }: { care: VolunteerCare; act: Act }) {
   );
 }
 
-/** What it needs now first, then appointments and the latest news, then a box to leave a comment. */
-function CatGuideCard({ guide, canComment, act, nested }: { guide: CatGuide; canComment: boolean; act: Act; nested?: boolean }) {
-  const client = cuidadosClient();
-  const [text, setText] = useState("");
-  const [important, setImportant] = useState(false);
-  const [error, setError] = useState<string>();
+/** What it needs now first, then appointments and the latest news, then a button to leave a comment. */
+function CatGuideCard({ guide, onComment, nested }: { guide: CatGuide; onComment?: () => void; nested?: boolean }) {
   const Heading = nested ? "h4" : "h3";
   const id = `nota-${guide.cat.id}${nested ? "-transporte" : ""}`;
-
-  async function send(e: FormEvent) {
-    e.preventDefault();
-    if (text.trim().length < 2) { setError("Escreva o comentário"); return; }
-    const okay = await act(() => client.addNote({ catId: guide.cat.id, text, important }), `Comentário sobre ${guide.cat.name} guardado. Quem trata dele vai ver.`);
-    if (okay) { setText(""); setImportant(false); setError(undefined); }
-  }
 
   return (
     <article className={nested ? "gatil__gato-cartao gatil__gato-cartao--dentro" : "gatil__gato-cartao"} aria-labelledby={`${id}-nome`}>
@@ -263,23 +256,17 @@ function CatGuideCard({ guide, canComment, act, nested }: { guide: CatGuide; can
         {guide.medications.map((m) => (
           <p key={m.id}><strong>{m.name}</strong>, {m.dose}. {timesLabel(m)}.{m.instructions ? ` ${m.instructions}` : ""}</p>
         ))}
-        {guide.importantNotes.map((n) => <p key={n.id} className="gatil__importante">{n.text} <span className="small">({n.by.name}, <Ago iso={n.createdAt} />)</span></p>)}
+        {guide.importantNotes.map((n) => <div key={n.id} className="gatil__importante"><NoteCard note={n} /></div>)}
         {!guide.specialNeeds && guide.medications.length === 0 && guide.importantNotes.length === 0 ? <p>Está na jaula: confirme água, comida e areia.</p> : null}
       </div>
       {guide.nextAppointment ? <p className="small">Próxima consulta: <At iso={guide.nextAppointment.startsAt} />, {guide.nextAppointment.reason}.{guide.nextAppointment.notes ? ` ${guide.nextAppointment.notes}` : ""}</p> : null}
       {guide.latestNotes.length > 0 ? (
         <details>
           <summary>Últimos comentários</summary>
-          <ul className="gatil__notas">{guide.latestNotes.map((n) => <li key={n.id}>{n.text} <span className="small muted">({n.by.name}, <Ago iso={n.createdAt} />)</span></li>)}</ul>
+          <ul className="gatil__lista">{guide.latestNotes.map((n) => <li key={n.id}><NoteCard note={n} /></li>)}</ul>
         </details>
       ) : null}
-      {canComment ? (
-        <form className="gn-stack gn-stack--s" onSubmit={send} noValidate>
-          <TextArea id={id} label={`Comentário sobre ${guide.cat.name}`} hint="Por exemplo: comeu tudo, não quis a medicação, vomitou." rows={2} value={text} onChange={(e) => setText(e.target.value)} error={error} />
-          <Checkbox id={`${id}-importante`} label="É importante: avisar quem trata deste gato" checked={important} onChange={setImportant} />
-          <div className="action-row"><Button type="submit" variant="secondary">Guardar comentário</Button></div>
-        </form>
-      ) : null}
+      {onComment ? <div className="action-row"><Button variant="secondary" onClick={onComment}>Comentar {guide.cat.name}</Button></div> : null}
     </article>
   );
 }

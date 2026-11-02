@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import {
-  appointmentStatusLabel, hasCages, isMedicationActive, lisbonNow, shelterAreaLabel, shelterAreas, timesLabel,
-  type Appointment, type CatLocation, type Medication, type ShelterArea,
+  appointmentStatusLabel, hasCages, isMedicationActive, lisbonNow, noteUrgencies, noteUrgencyHint, noteUrgencyLabel, shelterAreaLabel, shelterAreas, timesLabel,
+  type Appointment, type CatLocation, type Medication, type NoteUrgency, type ShelterArea,
 } from "@gn/domain";
 import { AnimatedLogo, Badge, Button, Checkbox, ChoiceList, Notice, TextArea, TextField } from "@gn/ui";
 import { errorMessage, useApi } from "../lib/api";
@@ -12,6 +12,7 @@ import { dayLabel, lisbonToUtc, timeLabel } from "../lib/dates";
 import { photoSrc } from "../lib/photos";
 import { AuthorField, LocationTag, NameNeeded, useAuthor } from "../lib/equipa";
 import { AlertList } from "./CuidadosPage";
+import { NoteItem } from "../components/NoteItem";
 
 /** One cat's care page: where it is, medication, vet visits and the team's notes. */
 export function CuidadoGatoPage({ today = new Date() }: { today?: Date }) {
@@ -294,29 +295,25 @@ function Notes({ file }: { file: CatFile }) {
   const refresh = useRefresh(file.cat.id);
   const [author] = useAuthor();
   const [text, setText] = useState("");
-  const [important, setImportant] = useState(false);
+  const [urgency, setUrgency] = useState<NoteUrgency>("normal");
   const save = useMutation({
-    mutationFn: () => api.addNote({ catId: file.cat.id, text, important }, author!),
-    onSuccess: async () => { setText(""); setImportant(false); await refresh(); },
+    mutationFn: () => api.addNote({ catId: file.cat.id, text, urgency, area: file.care?.location.area }, author!),
+    onSuccess: async () => { setText(""); setUrgency("normal"); await refresh(); },
   });
   return (
     <section className="gn-stack gn-stack--s" aria-labelledby="notas">
       <h2 id="notas">Comentários das visitas</h2>
       <form className="panel gn-stack gn-stack--s" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <TextArea id="nota" label={`Como estava ${file.cat.name} hoje?`} hint="Comeu? Bebeu? Usou a caixa? Algo diferente?" rows={3} value={text} onChange={(e) => setText(e.target.value)} />
-        <Checkbox id="nota-importante" label="É importante: a equipa deve ver já" checked={important} onChange={setImportant} />
+        <ChoiceList name="nota-urgencia" legend="Nível de urgência" value={urgency} onChange={setUrgency}
+          options={noteUrgencies.map((u) => ({ value: u, label: noteUrgencyLabel[u], hint: noteUrgencyHint[u] }))} />
         <NameNeeded />
         {save.isError ? <Notice tone="error" title="Não foi guardado">{errorMessage(save.error)}</Notice> : null}
         <div><Button type="submit" disabled={text.trim().length < 2 || !author || save.isPending}>Guardar comentário</Button></div>
       </form>
       {file.notes.length === 0 ? <p className="muted">Ainda não há comentários.</p> : (
         <ol className="notes">
-          {file.notes.map((n) => (
-            <li key={n.id} className={n.important ? "note note--important" : "note"}>
-              <p>{n.text}</p>
-              <p className="small muted"><span className="day-heading">{dayLabel(n.createdAt)}</span>, {timeLabel(n.createdAt)} · {n.by.name}{n.important ? " · Importante" : ""}</p>
-            </li>
-          ))}
+          {file.notes.map((n) => <NoteItem key={n.id} note={n} />)}
         </ol>
       )}
     </section>

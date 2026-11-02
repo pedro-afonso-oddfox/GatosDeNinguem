@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import {
   appointmentAlert, isMedicationActive, lisbonNow, locationChangeAlert, medicationAlert, medicationRound, noteAlert,
   seedAppointments, seedCareAlerts, seedCatCare, seedCats, seedDoses, seedMedications, seedVisitNotes,
-  taskAlert, type Author, type CareAlert, type CareAlertDraft, type CareTask, type Cat,
+  catSummary, taskAlert, withUrgency, type Author, type CareAlert, type CareAlertDraft, type CareTask, type Cat,
 } from "@gn/domain";
 import type { CuidadosApi } from "../src/lib/cuidadosApi";
 
@@ -95,11 +95,12 @@ export function fakeCuidados(now: Date, cats: () => Cat[]): CuidadosApi {
       return a;
     },
     addNote: vi.fn(async (input, by) => {
-      const note = { ...input, important: input.important ?? false, id: id(), by, createdAt: now.toISOString() };
+      const note = { ...withUrgency(input), id: id(), by, createdAt: now.toISOString() };
       notes = [...notes, note];
       raise(note.catId, noteAlert(cat(note.catId).name, note), by);
       return note;
     }),
+    teamNotes: async () => [...notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((n) => ({ ...n, cat: catSummary(cat(n.catId)), currentArea: null })),
     careAlerts: async () => sorted(),
     careTasks: async () => tasks,
     cancelTask: vi.fn(async (taskId, by) => {

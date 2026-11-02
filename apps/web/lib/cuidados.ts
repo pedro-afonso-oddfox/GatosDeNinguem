@@ -7,6 +7,7 @@ import {
   lisbonNow,
   lisbonToUtc,
   noteAlert,
+  noteWhenProblem,
   seedAppointments,
   seedCareAlerts,
   seedCatCare,
@@ -16,6 +17,7 @@ import {
   seedVisitNotes,
   taskAlert,
   visitNoteInputSchema,
+  withUrgency,
   type Author,
   type CareAlert,
   type CareNotificationPrefs,
@@ -23,9 +25,11 @@ import {
   type Dose,
   type Shift,
   type VisitNote,
+  type VisitNoteInput,
   type VolunteerCare,
 } from "@gn/domain";
 import { rememberSignedIn, type Failure, type Result } from "./conta";
+import { preparePhoto } from "./fotos";
 
 /**
  * "No gatil" in the volunteer's own area: the cats of their shift, how to look after each one,
@@ -45,7 +49,10 @@ export interface CuidadosClient {
   /** Join a gatil shift with the account's own name and mobile number. */
   joinShift(id: string): Promise<Done>;
   releaseTask(id: string): Promise<Done>;
-  addNote(note: { catId: string; text: string; important: boolean }): Promise<Done>;
+  /** A comment about any cat: the author is always the person signed in. */
+  addNote(note: VisitNoteInput): Promise<Done>;
+  /** Makes the photo smaller on the phone and stores it; returns its address to attach to a comment. */
+  uploadPhoto(file: File): Promise<Result<{ url: string }>>;
   markSeen(): Promise<void>;
   savePrefs(prefs: PrefsInput): Promise<Done>;
 }
@@ -94,6 +101,17 @@ function httpClient(): CuidadosClient {
     joinShift: (id) => call("POST", `/turnos/${encodeURIComponent(id)}`),
     releaseTask: (id) => call("POST", `/tarefas/${encodeURIComponent(id)}/devolver`),
     addNote: (note) => call("POST", "/notas", note),
+    async uploadPhoto(file) {
+      let photo;
+      try { photo = await preparePhoto(file); } catch (e) { return fail((e as Error).message); }
+      try {
+        const res = await fetch("/api/conta/eu/cuidados/fotos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(photo), credentials: "same-origin" });
+        const data = (await res.json().catch(() => ({}))) as { url?: string; message?: string };
+        return res.ok && data.url ? { ok: true, url: data.url } : fail(data.message ?? "Não foi possível enviar a fotografia.");
+      } catch {
+        return fail(OFFLINE);
+      }
+    },
     async markSeen() { await call("POST", "/vistas"); },
     savePrefs: (prefs) => call("PUT", "/preferencias", prefs),
   };
@@ -301,15 +319,29 @@ function demoClient(): CuidadosClient {
       const parsed = visitNoteInputSchema.safeParse(input);
       if (!parsed.success) return fail("Alguns campos não estão corretos.", parsed.error.issues);
       const c = context();
-      if (!c.account || !view(c).isToday) return fail("Pode deixar comentários no dia do seu turno.");
-      const cat = seedCats.find((x) => x.id === input.catId);
+      if (!c.account) return fail("A sua sessão terminou. Entre outra vez.");
+      const v = view(c);
+      const cat = seedCats.find((x) => x.id === input.catId && x.status !== "adotado");
       if (!cat) return fail("Gato não encontrado.");
+      const transporting = v.transports.some((t) => t.guide?.cat.id === cat.id);
+      if (!v.isToday && !transporting) return fail("Pode deixar comentários no dia do seu turno.");
+      const when = noteWhenProblem(parsed.data, c.now);
+      if (when) return fail(when, [{ path: ["date"], message: when }]);
       const who = author(c.account);
-      const note: VisitNote = { ...parsed.data, id: newId(), by: who, createdAt: c.now.toISOString() };
+      const note: VisitNote = { ...withUrgency(parsed.data), id: newId(), by: who, createdAt: c.now.toISOString() };
       c.state.notes.push(note);
       c.state.alerts.push({ ...noteAlert(cat.name, note), id: newId(), catId: cat.id, catName: cat.name, by: who, createdAt: note.createdAt });
       save(c.state);
       return ok;
+    },
+    /** The demo keeps photos in this browser, so they are made small enough to fit. */
+    async uploadPhoto(file) {
+      try {
+        const photo = await preparePhoto(file, 720, 0.7);
+        return { ok: true, url: `data:${photo.type};base64,${photo.data}` };
+      } catch (e) {
+        return fail((e as Error).message);
+      }
     },
     async markSeen() {
       const c = context();

@@ -244,6 +244,21 @@ main > .gn-container + :is(.gn-section--ink, .gn-section--soft) { margin-top: va
 .gatil__silenciar legend { font-weight: 650; margin-bottom: 0.4rem; }
 .gatil__resumo { display: grid; gap: 0.75rem; justify-items: start; padding: var(--gn-space-m); border-radius: var(--gn-radius); border: 2px solid var(--gn-ink); background: var(--gn-accent-soft); }
 .gatil__resumo h2 { margin: 0; }
+/* Comments about any cat: photos, place, time, urgency */
+.comentario { display: grid; gap: 0.4rem; }
+.comentario__topo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.comentario--urgente { padding: 0.6rem 0.75rem; border-left: 4px solid var(--gn-urgent); background: #fdf1f0; border-radius: var(--gn-radius-s); }
+.gatil__lista > li > .comentario--urgente { margin-block: -0.3rem; }
+.comentario__fotos, .comentar__fotos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.comentario__fotos img { display: block; width: 84px; height: 84px; object-fit: cover; border-radius: var(--gn-radius-s); }
+.comentar__fotos li { position: relative; display: grid; gap: 0.25rem; width: 96px; }
+.comentar__fotos img, .comentar__foto-estado { display: grid; place-items: center; width: 96px; height: 96px; object-fit: cover; border-radius: var(--gn-radius-s); background: var(--gn-sand); font-size: var(--gn-text-s); }
+.comentar__tirar { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.7); color: #fff; cursor: pointer; }
+.comentar__escolher { cursor: pointer; justify-self: start; }
+.comentar__escolher:focus-within { outline: 3px solid var(--gn-focus); outline-offset: 3px; }
+.comentar__quando { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.comentar__erro-quando { grid-column: 1 / -1; margin: 0; }
+.comentar select.gn-input { min-height: 48px; }
 /* Godparents: their cat, the monthly debit and the news. */
 .afilhado { padding: var(--gn-space-m); border-radius: var(--gn-radius); border: 1px solid var(--gn-line); background: var(--gn-surface); }
 .afilhado h2, .afilhado h3, .afilhado p { margin: 0; }

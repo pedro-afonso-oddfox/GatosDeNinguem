@@ -1,10 +1,14 @@
-import { ConflictException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import {
   careRound,
   isMuted,
   lisbonNow,
   normalizePhone,
+  noteAlert,
+  noteWhenProblem,
   taskAlert,
+  visitNoteInputSchema,
+  withUrgency,
   volunteerPhones,
   type Author,
   type CareAlert,
@@ -12,6 +16,8 @@ import {
   type CareTask,
   type Cat,
   type Medication,
+  type VisitNote,
+  type VisitNoteInput,
 } from "@gn/domain";
 import { randomUUID } from "node:crypto";
 import type { ApiOptions } from "../common/options";
@@ -43,6 +49,18 @@ export class CareService {
     const alert = await this.repo.saveCareAlert({ ...draft, id: randomUUID(), catId: cat.id, catName: cat.name, by, createdAt: this.now().toISOString(), taskId });
     await this.onAlert?.(alert).catch((err) => console.error("Could not tell the godparents", err));
     return alert;
+  }
+
+  /** Saves a comment about a cat and tells the team; urgent ones go straight to every volunteer. */
+  async addNote(cat: Pick<Cat, "id" | "name">, input: VisitNoteInput, by: Author): Promise<VisitNote> {
+    const parsed = withUrgency(visitNoteInputSchema.parse(input));
+    const problem = noteWhenProblem(parsed, this.now());
+    if (problem) throw new BadRequestException({ message: problem, issues: [{ path: ["date"], message: problem }] });
+    const note: VisitNote = { ...parsed, id: randomUUID(), by, createdAt: this.now().toISOString() };
+    await this.repo.saveVisitNote(note);
+    const alert = await this.raise(cat, noteAlert(cat.name, note), by);
+    if (alert.urgent) await this.tellVolunteers(alert, by);
+    return note;
   }
 
   /** Every dose due on a day, which cat, where it is, who gave it, and any help request about it. */
@@ -126,6 +144,11 @@ export class CareService {
   /** Writes the alert and tells every volunteer who has not silenced it: requests and their resolution alike. */
   private async announce(task: CareTask, change: Parameters<typeof taskAlert>[1], by: Author) {
     const alert = await this.raise({ id: task.catId, name: task.catName }, taskAlert(task, change, this.today()), by, task.id);
+    await this.tellVolunteers(alert, by);
+  }
+
+  /** Sends an alert to every volunteer except its author and those who silenced it (everything, its kind or its cat). */
+  async tellVolunteers(alert: CareAlert, by: Author) {
     const send = this.options.notifyVolunteers;
     if (!send) return;
     const phones = new Set(volunteerPhones(await this.repo.listShifts(), this.now()));

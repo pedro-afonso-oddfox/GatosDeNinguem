@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { careAlertKindLabel, hasCages, lisbonNow, shelterAreaLabel, shelterAreas, type CareAlert, type CareTask, type ShelterArea } from "@gn/domain";
+import { careAlertKindLabel, hasCages, lisbonNow, noteUrgency, shelterAreaLabel, shelterAreas, type CareAlert, type CareTask, type NoteUrgency, type ShelterArea } from "@gn/domain";
 import { AnimatedLogo, Badge, Button, Notice } from "@gn/ui";
 import { errorMessage, useApi } from "../lib/api";
 import type { RoundRow, ShelterRow } from "../lib/cuidadosApi";
 import { addDays, dayLabel, lisbonToUtc, timeLabel } from "../lib/dates";
 import { photoSrc } from "../lib/photos";
 import { AuthorField, LocationTag, useAuthor, useUnreadAlerts } from "../lib/equipa";
+import { NoteItem } from "../components/NoteItem";
 
-type Tab = "medicacao" | "gatil" | "consultas" | "novidades";
-const tabs: [Tab, string][] = [["medicacao", "Medicação"], ["gatil", "Onde estão"], ["consultas", "Consultas"], ["novidades", "Novidades"]];
+type Tab = "medicacao" | "gatil" | "consultas" | "comentarios" | "novidades";
+const tabs: [Tab, string][] = [["medicacao", "Medicação"], ["gatil", "Onde estão"], ["consultas", "Consultas"], ["comentarios", "Comentários"], ["novidades", "Novidades"]];
 
 /** Daily care for volunteers: which cat gets what, where each cat is, vet visits and what changed. */
 export function CuidadosPage({ today = new Date() }: { today?: Date }) {
@@ -28,7 +29,7 @@ export function CuidadosPage({ today = new Date() }: { today?: Date }) {
           </button>
         ))}
       </div>
-      {tab === "medicacao" ? <Round today={today} /> : tab === "gatil" ? <Shelter /> : tab === "consultas" ? <Appointments /> : <News />}
+      {tab === "medicacao" ? <Round today={today} /> : tab === "gatil" ? <Shelter /> : tab === "consultas" ? <Appointments /> : tab === "comentarios" ? <Comments /> : <News />}
     </div>
   );
 }
@@ -239,6 +240,45 @@ function Appointments() {
           </p>
         </article>
       ))}
+    </div>
+  );
+}
+
+// ---------- comments from volunteers ----------
+
+type UrgencyFilter = "todos" | NoteUrgency;
+const urgencyFilters: [UrgencyFilter, string][] = [["todos", "Todos"], ["urgente", "Urgentes"], ["importante", "Importantes"], ["normal", "Normais"]];
+
+/** Every comment the team left about any cat in the last 30 days, with photos, place, time and urgency. */
+function Comments() {
+  const api = useApi();
+  const list = useQuery({ queryKey: ["teamNotes"], queryFn: () => api.teamNotes(), refetchInterval: 60_000 });
+  const [filter, setFilter] = useState<UrgencyFilter>("todos");
+  const [area, setArea] = useState<ShelterArea | "todas">("todas");
+  if (list.isPending) return <AnimatedLogo variant="loader" size={110} />;
+  if (list.isError) return <Notice tone="error" title="Não foi possível carregar">{errorMessage(list.error)}</Notice>;
+  const shown = list.data.filter((n) => (filter === "todos" || noteUrgency(n) === filter) && (area === "todas" || (n.area ?? n.currentArea) === area));
+  const urgent = list.data.filter((n) => noteUrgency(n) === "urgente").length;
+  return (
+    <div className="gn-stack gn-stack--m">
+      <p className="muted">O que os voluntários viram nos turnos, sobre qualquer gato, nos últimos 30 dias. Os urgentes foram enviados logo a todos.</p>
+      <div className="action-row" role="group" aria-label="Filtrar por urgência">
+        {urgencyFilters.map(([k, label]) => (
+          <Button key={k} variant={filter === k ? "primary" : "secondary"} onClick={() => setFilter(k)} aria-pressed={filter === k}>
+            {label}{k === "urgente" && urgent > 0 ? ` (${urgent})` : ""}
+          </Button>
+        ))}
+      </div>
+      <div className="gn-field">
+        <label htmlFor="comentarios-sitio" className="gn-field__label">Contentor</label>
+        <select id="comentarios-sitio" className="gn-input" value={area} onChange={(e) => setArea(e.target.value as ShelterArea | "todas")}>
+          <option value="todas">Todos</option>
+          {shelterAreas.map((a) => <option key={a} value={a}>{shelterAreaLabel[a]}</option>)}
+        </select>
+      </div>
+      {shown.length === 0 ? <Notice tone="info" title="Não há comentários com estes filtros" /> : (
+        <ol className="notes">{shown.map((n) => <NoteItem key={n.id} note={n} cat={n.cat} />)}</ol>
+      )}
     </div>
   );
 }

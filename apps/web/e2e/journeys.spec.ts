@@ -472,6 +472,43 @@ test.describe("no gatil: the volunteer's shift", () => {
     await expect(page.locator(".gatil__dose", { hasText: "08:00" }).getByRole("button", { name: "Já dei" })).toBeVisible();
   });
 
+  test("any cat can get a comment, with photos, place, time and urgency; urgent ones reach everyone", async ({ page }) => {
+    await signIn(page, "912 000 001");
+    await page.goto("/conta/gatil");
+    await page.getByRole("button", { name: "Comentar um gato" }).click();
+    const dialog = page.getByRole("dialog", { name: "Comentar um gato" });
+    await expect(dialog.getByText("Comentado por Ana Ribeiro.")).toBeVisible();
+    // Mia takes no medication and is not on the shift list, and can still get a comment.
+    await dialog.getByLabel("Gato", { exact: true }).selectOption({ label: "Mia (Colónia)" });
+    await expect(dialog.getByLabel("Contentor", { exact: true })).toHaveValue("colonia");
+    await expect(dialog.getByLabel("Data", { exact: true })).not.toHaveValue("");
+    await expect(dialog.getByLabel("Hora", { exact: true })).not.toHaveValue("");
+    await dialog.getByLabel("Comentário", { exact: true }).fill("Está a coxear da pata de trás.");
+    await dialog.getByText("Urgente", { exact: true }).click();
+    // A 1x1 PNG stands in for a phone photo.
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==", "base64");
+    await dialog.locator('input[type="file"]').setInputFiles({ name: "mia.png", mimeType: "image/png", buffer: png });
+    await expect(dialog.getByRole("img", { name: "Fotografia mia.png" })).toBeVisible();
+    const results = await new AxeBuilder({ page }).include("dialog").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+    await dialog.getByRole("button", { name: "Enviar comentário urgente" }).click();
+    await expect(page.getByText("Comentário urgente sobre Mia enviado a todos os voluntários.")).toBeVisible();
+    const comments = page.getByRole("region", { name: "Comentários sobre os gatos" });
+    const mia = comments.locator(".comentario", { hasText: "Está a coxear" });
+    await expect(mia).toContainText("Mia");
+    await expect(mia).toContainText("Urgente");
+    await expect(mia).toContainText("Colónia");
+    await expect(mia).toContainText("Ana Ribeiro");
+    await expect(mia.getByRole("img", { name: "Fotografia 1 de Mia" })).toBeVisible();
+
+    // João is not looking after Mia, but an urgent comment reaches everyone.
+    await page.goto("/conta");
+    await page.getByRole("button", { name: "Sair" }).click();
+    await signIn(page, "913000002");
+    await page.goto("/conta/gatil");
+    await expect(page.locator(".gatil__grupo", { hasText: "Mia" }).getByText(/URGENTE: Sobre Mia \(Colónia\)/)).toBeVisible();
+  });
+
   test("notifications can be silenced, for oneself only", async ({ page }) => {
     await signIn(page, "912 000 001");
     await page.goto("/conta/gatil");

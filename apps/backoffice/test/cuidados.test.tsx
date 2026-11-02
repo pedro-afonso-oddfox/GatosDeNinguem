@@ -126,9 +126,9 @@ describe("Ficha de cuidados", () => {
     expect(await screen.findByRole("article", { name: "Consulta: Análises aos rins" })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Como estava Tobias hoje?"), "Comeu pouco ao almoço.");
-    await user.click(screen.getByLabelText(/É importante/));
+    await user.click(screen.getByLabelText(/^Importante/));
     await user.click(screen.getByRole("button", { name: "Guardar comentário" }));
-    expect(api.addNote).toHaveBeenCalledWith({ catId: "cat-1", text: "Comeu pouco ao almoço.", important: true }, { name: "Ana Ribeiro" });
+    expect(api.addNote).toHaveBeenCalledWith({ catId: "cat-1", text: "Comeu pouco ao almoço.", urgency: "importante", area: "paquito" }, { name: "Ana Ribeiro" });
     expect(await screen.findByText("Comeu pouco ao almoço.")).toBeInTheDocument();
   });
 });
@@ -152,5 +152,25 @@ describe("Hoje", () => {
     renderAt("/");
     expect(await screen.findByText("3 mudanças nos cuidados desde a sua última visita")).toBeInTheDocument();
     expect(await screen.findByText("doses de medicação por dar hoje (2 já na hora)")).toBeInTheDocument();
+  });
+});
+
+describe("Comentários", () => {
+  it("lists every cat's comments with urgency, place and photos, and filters them", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi(today);
+    await api.addNote({ catId: "cat-2", text: "Está a coxear.", urgency: "urgente", area: "colonia", date: "2026-11-02", time: "09:10", photos: ["http://localhost:4000/uploads/x.jpg"] }, { name: "Ana Ribeiro", accountId: "conta-1" });
+    renderAt("/cuidados?ver=comentarios", api);
+    const urgent = await screen.findByText("Está a coxear.");
+    const item = urgent.closest("li")!;
+    expect(item).toHaveTextContent("Mia");
+    expect(item).toHaveTextContent("Urgente");
+    expect(item).toHaveTextContent("Colónia");
+    expect(item).toHaveTextContent("09:10 · Ana Ribeiro");
+    expect(screen.getByRole("img", { name: "Fotografia 1 de Mia" })).toBeInTheDocument();
+    expect(screen.getByText(/Bebeu muita água/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Urgentes (1)" }));
+    expect(screen.queryByText(/Bebeu muita água/)).not.toBeInTheDocument();
+    expect(screen.getByText("Está a coxear.")).toBeInTheDocument();
   });
 });
