@@ -58,7 +58,7 @@ async function sendLoginCode(to: Contact, code: string) {
 }
 
 /**
- * Help requests and their resolution reach volunteers outside the site: by email through Resend when it is set up.
+ * Help requests, their resolution and urgent comments reach volunteers outside the site: by email through Resend when it is set up.
  * Volunteers without email (or without a provider) see them on their page and in the header count.
  */
 async function notifyVolunteers(to: Account[], alert: CareAlert) {
@@ -76,7 +76,7 @@ async function notifyVolunteers(to: Account[], alert: CareAlert) {
       body: JSON.stringify({
         from: process.env.LOGIN_EMAIL_FROM ?? "Gatos de Ninguém <nao-responder@gatosdeninguem.pt>",
         to: [person.email],
-        subject: alert.important ? `Gatil: ${alert.catName} precisa de ajuda` : `Gatil: ${alert.catName}`,
+        subject: alert.urgent ? `Urgente no gatil: ${alert.catName}` : alert.important ? `Gatil: ${alert.catName} precisa de ajuda` : `Gatil: ${alert.catName}`,
         text: `${alert.message}\n\nVer e responder: ${site}/conta/gatil\n\nPode silenciar estas mensagens na mesma página.`,
       }),
     });

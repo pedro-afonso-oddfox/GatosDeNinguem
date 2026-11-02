@@ -148,3 +148,55 @@ describe("notifications", () => {
     expect((await req("GET", "/conta/eu/cuidados/resumo", undefined, ana)).json().unread).toBe(0);
   });
 });
+
+// A tiny real JPEG header is enough for the upload check.
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]).toString("base64");
+
+describe("comments about any cat", () => {
+  it("anyone on today's shift can comment on any cat, with photos, place, time and urgency; the author comes from the session", async () => {
+    clock = new Date("2026-11-07T21:00:00.000Z");
+    notify.mockClear();
+    const up = await req("POST", "/conta/eu/cuidados/fotos", { type: "image/jpeg", data: jpeg }, ana);
+    expect(up.statusCode).toBe(201);
+    const { url } = up.json();
+    expect(url).toMatch(/\/uploads\/[0-9a-f-]{36}\.jpg$/);
+    // Mia is in the colony, takes no medication and is not on the shift list: she can still get a comment.
+    const res = await req("POST", "/conta/eu/cuidados/notas", {
+      catId: "cat-2", area: "colonia", date: "2026-11-07", time: "20:40", text: "Está a coxear da pata de trás.", urgency: "urgente", photos: [url],
+      by: { name: "Outra pessoa" },
+    }, ana);
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ catId: "cat-2", area: "colonia", date: "2026-11-07", time: "20:40", urgency: "urgente", important: true, photos: [url], by: { name: "Ana Ribeiro", accountId: "conta-1" } });
+    // Urgent: sent straight away to the other volunteers, and on everyone's page even if Mia is not "their" cat.
+    const [to, alert] = notify.mock.calls.at(-1)! as [Account[], CareAlert];
+    expect(to.map((a) => a.name)).toEqual(["João Costa"]);
+    expect(alert.message).toBe("URGENTE: Sobre Mia (Colónia): “Está a coxear da pata de trás.” Com 1 fotografia.");
+    const joaoPage = (await req("GET", "/conta/eu/cuidados", undefined, joao)).json();
+    expect(joaoPage.notifications.find((g: { catId: string }) => g.catId === "cat-2")).toMatchObject({ important: true });
+    expect(joaoPage.recentNotes[0]).toMatchObject({ catName: "Mia", urgency: "urgente" });
+    expect(joaoPage.commentCats.map((c: { name: string }) => c.name)).not.toContain("Bolinha");
+    expect(joaoPage.commentCats.find((c: { id: string }) => c.id === "cat-2")).toMatchObject({ area: "colonia" });
+    // Managers see it in the back office, with the cat.
+    const notes = (await req("GET", "/cuidados/notas", undefined, admin)).json();
+    expect(notes[0]).toMatchObject({ cat: { name: "Mia" }, urgency: "urgente", currentArea: "colonia" });
+  });
+
+  it("a normal comment tells no one by message, and silenced volunteers are left out of urgent ones", async () => {
+    notify.mockClear();
+    expect((await req("POST", "/conta/eu/cuidados/notas", { catId: "cat-3", text: "Comeu bem.", urgency: "normal" }, ana)).statusCode).toBe(201);
+    expect(notify).not.toHaveBeenCalled();
+    await req("PUT", "/conta/eu/cuidados/preferencias", { muteAll: false, mutedKinds: ["nota"], mutedCats: [] }, joao);
+    await req("POST", "/conta/eu/cuidados/notas", { catId: "cat-3", text: "Vomitou duas vezes.", urgency: "urgente" }, ana);
+    expect(notify).not.toHaveBeenCalled();
+    await req("PUT", "/conta/eu/cuidados/preferencias", { muteAll: false, mutedKinds: [], mutedCats: [] }, joao);
+  });
+
+  it("refuses photos from elsewhere, times in the future, and anyone without a shift today", async () => {
+    expect((await req("POST", "/conta/eu/cuidados/notas", { catId: "cat-3", text: "Olá", photos: ["https://exemplo.com/x.jpg"] }, ana)).statusCode).toBe(400);
+    const future = await req("POST", "/conta/eu/cuidados/notas", { catId: "cat-3", text: "Olá", date: "2026-11-07", time: "23:00" }, ana);
+    expect(future.statusCode).toBe(400);
+    expect(future.json().message).toBe("A data e a hora não podem ser no futuro.");
+    expect((await req("POST", "/conta/eu/cuidados/notas", { catId: "cat-3", text: "Olá" }, joao)).statusCode).toBe(403);
+    expect((await req("POST", "/conta/eu/cuidados/fotos", { type: "image/jpeg", data: jpeg })).statusCode).toBe(401);
+  });
+});

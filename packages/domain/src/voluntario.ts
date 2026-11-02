@@ -68,7 +68,7 @@ export type VolunteerCareInput = CareData & {
   notes: VisitNote[];
   alerts: CareAlert[];
   prefs?: CareNotificationPrefs;
-  account: { id: string; phone?: string };
+  account: { id: string; phone?: string; name?: string };
   now: Date;
 };
 
@@ -85,7 +85,7 @@ export function buildVolunteerCare(input: VolunteerCareInput) {
     .map((sh) => ({ id: sh.id, title: sh.title, startsAt: sh.startsAt, endsAt: sh.endsAt, location: sh.location, free: freeSpots(sh) }));
   const base = { volunteer: duty.isVolunteer, phoneMissing: !account.phone, prefs, today: lisbonNow(now).date, gatilShifts };
   if (!duty.isVolunteer) {
-    return { ...base, shift: null, isToday: false, during: [] as CareRoundItem[], rest: [] as CareRoundItem[], cats: [] as CatGuide[], transports: [] as Transport[], tasks: { open: [] as CareTask[], mine: [] as CareTask[] }, notifications: [] as NotificationGroup[], unread: 0 };
+    return { ...base, shift: null, isToday: false, during: [] as CareRoundItem[], rest: [] as CareRoundItem[], cats: [] as CatGuide[], transports: [] as Transport[], tasks: { open: [] as CareTask[], mine: [] as CareTask[] }, notifications: [] as NotificationGroup[], unread: 0, commentCats: [] as CommentCat[], recentNotes: [] as TeamNote[], me: null as string | null };
   }
 
   const careById = new Map(input.care.map((c) => [c.catId, c]));
@@ -164,8 +164,30 @@ export function buildVolunteerCare(input: VolunteerCareInput) {
     tasks: { open, mine },
     notifications: groupAlertsByCat(relevant.map((a) => ({ ...a, unread: unreadIds.has(a.id), muted: isMuted(a, prefs) }))) as NotificationGroup[],
     unread: unread.length,
+    ...teamNotes(input, careById, now),
   };
 }
+
+/**
+ * Any cat still with the association can get a comment, not only the ones on medication; and everyone on the
+ * team sees the comments of the last week, newest first.
+ */
+function teamNotes(input: VolunteerCareInput, careById: Map<string, CatCare>, now: Date) {
+  const names = new Map(input.cats.map((c) => [c.id, c.name]));
+  const commentCats: CommentCat[] = input.cats
+    .filter((c) => c.status !== "adotado")
+    .sort((a, b) => a.name.localeCompare(b.name, "pt"))
+    .map((c) => ({ ...catSummary(c), area: careById.get(c.id)?.location.area ?? null }));
+  const weekAgo = new Date(now.getTime() - IMPORTANT_DAYS * dayMs).toISOString();
+  const recentNotes: TeamNote[] = input.notes
+    .filter((n) => n.createdAt >= weekAgo && names.has(n.catId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, RECENT_NOTES)
+    .map((n) => ({ ...n, catName: names.get(n.catId)! }));
+  // Who signs the comments: always the person signed in.
+  return { commentCats, recentNotes, me: input.account.name ?? null };
+}
+const RECENT_NOTES = 30;
 
 export type CatGuide = {
   cat: CatSummary;
@@ -183,6 +205,8 @@ export type Transport = {
   appointment: Appointment | null;
   guide: CatGuide | null;
 };
+export type CommentCat = CatSummary & { area: CatCare["location"]["area"] | null };
+export type TeamNote = VisitNote & { catName: string };
 export type VolunteerAlert = CareAlert & { unread: boolean; muted: boolean };
 export type NotificationGroup = { catId: string; catName: string; alerts: VolunteerAlert[]; important: boolean; latestAt: string };
 export type VolunteerCare = ReturnType<typeof buildVolunteerCare>;

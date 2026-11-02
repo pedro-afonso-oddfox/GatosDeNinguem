@@ -24,21 +24,13 @@ const uploadSchema = z.object({
 export class UploadsController {
   private readonly store: PhotoStore;
   constructor(@Inject(API_OPTIONS) private readonly options: ApiOptions) {
-    this.store = options.photoStore ?? diskPhotoStore(options.uploadDir ?? join(process.cwd(), "uploads"));
+    this.store = photoStoreFor(options);
   }
 
   @Post()
   @UseGuards(AdminGuard)
   async upload(@Body() body: unknown, @Req() req: FastifyRequest) {
-    const { type, data } = parseBody(uploadSchema, body);
-    const bytes = Buffer.from(data, "base64");
-    if (bytes.length === 0) throw new BadRequestException("A fotografia está vazia.");
-    if (bytes.length > MAX_UPLOAD_BYTES) throw new BadRequestException("A fotografia é demasiado grande (máximo 6 MB).");
-    if (!looksLike(type, bytes)) throw new BadRequestException("O ficheiro não parece ser uma fotografia.");
-    const name = `${randomUUID()}.${types[type]}`;
-    await this.store.save(name, type, bytes);
-    const base = this.options.publicUrl ?? `${req.protocol}://${req.headers.host}`;
-    return { url: `${base}/uploads/${name}` };
+    return storeUpload(this.store, body, this.options.publicUrl ?? `${req.protocol}://${req.headers.host}`);
   }
 
   @Get(":name")
@@ -50,6 +42,25 @@ export class UploadsController {
     return res.header("content-type", contentTypes[match[1]!]!).header("cache-control", "public, max-age=31536000, immutable").send(file);
   }
 }
+
+export function photoStoreFor(options: ApiOptions): PhotoStore {
+  return options.photoStore ?? diskPhotoStore(options.uploadDir ?? join(process.cwd(), "uploads"));
+}
+
+/** Checks and stores one photo; returns its public address. */
+export async function storeUpload(store: PhotoStore, body: unknown, base: string) {
+  const { type, data } = parseBody(uploadSchema, body);
+  const bytes = Buffer.from(data, "base64");
+  if (bytes.length === 0) throw new BadRequestException("A fotografia está vazia.");
+  if (bytes.length > MAX_UPLOAD_BYTES) throw new BadRequestException("A fotografia é demasiado grande (máximo 6 MB).");
+  if (!looksLike(type, bytes)) throw new BadRequestException("O ficheiro não parece ser uma fotografia.");
+  const name = `${randomUUID()}.${types[type]}`;
+  await store.save(name, type, bytes);
+  return { url: `${base}/uploads/${name}` };
+}
+
+/** Only photos stored here may be attached to a comment. */
+export const uploadedPhotoPattern = /\/uploads\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
 
 /** Checks the first bytes, so a renamed text file is not stored as a photo. */
 function looksLike(type: keyof typeof types, b: Buffer) {

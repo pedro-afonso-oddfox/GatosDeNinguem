@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Shift } from "./escalas";
+import { lisbonToUtc, type Shift } from "./escalas";
 
 /**
  * Care inside the shelter ("Cuidados"): where each cat lives, its medication,
@@ -183,15 +183,37 @@ export function transportWindow(startsAt: string): { startsAt: string; endsAt: s
 
 // ---------- notes after each visit ----------
 
+/** How soon the team needs to know. Urgent comments are sent straight away to every volunteer who has not silenced them. */
+export const noteUrgencySchema = z.enum(["normal", "importante", "urgente"]);
+export type NoteUrgency = z.infer<typeof noteUrgencySchema>;
+export const noteUrgencies: NoteUrgency[] = ["normal", "importante", "urgente"];
+export const noteUrgencyLabel: Record<NoteUrgency, string> = { normal: "Normal", importante: "Importante", urgente: "Urgente" };
+export const noteUrgencyHint: Record<NoteUrgency, string> = {
+  normal: "Fica registado na ficha do gato.",
+  importante: "Aparece em destaque durante uma semana a quem trata deste gato.",
+  urgente: "Avisa já todos os voluntários (exceto quem silenciou).",
+};
+
+/** A comment can carry up to 4 photos. */
+export const MAX_NOTE_PHOTOS = 4;
+
 export const visitNoteInputSchema = z.object({
-  catId: z.string(),
+  catId: z.string({ required_error: "Escolha o gato" }).min(1, "Escolha o gato"),
   text: z.string({ required_error: "Escreva o comentário" }).trim().min(2, "Escreva o comentário").max(2000),
   /** Set when the note is about a vet appointment. */
   appointmentId: z.string().optional(),
-  /** Asks everyone to look: "não comeu", "vomitou". */
+  /** Asks everyone to look: "não comeu", "vomitou". Kept for older notes; follows `urgency` on new ones. */
   important: z.boolean().default(false),
+  urgency: noteUrgencySchema.optional(),
+  /** Where the cat was when seen: prefilled from its current place. */
+  area: shelterAreaSchema.optional(),
+  /** When it was seen (Lisbon time); defaults to when the note was written. */
+  date: dateSchema.optional(),
+  time: timeSchema.optional(),
+  /** Uploaded photo addresses. */
+  photos: z.array(z.string().min(1).max(3_000_000)).max(MAX_NOTE_PHOTOS, `No máximo ${MAX_NOTE_PHOTOS} fotografias`).optional(),
 });
-export type VisitNoteInput = z.infer<typeof visitNoteInputSchema>;
+export type VisitNoteInput = z.input<typeof visitNoteInputSchema>;
 
 export const visitNoteSchema = visitNoteInputSchema.extend({
   id: z.string(),
@@ -199,6 +221,33 @@ export const visitNoteSchema = visitNoteInputSchema.extend({
   createdAt: z.string().datetime(),
 });
 export type VisitNote = z.infer<typeof visitNoteSchema>;
+
+/** Older notes only have "important". */
+export function noteUrgency(n: Pick<VisitNote, "important" | "urgency">): NoteUrgency {
+  return n.urgency ?? (n.important ? "importante" : "normal");
+}
+
+/** Keeps `important` in step with the urgency, so every screen that only knows "important" still works. */
+export function withUrgency<T extends { important?: boolean; urgency?: NoteUrgency }>(input: T): T & { important: boolean; urgency: NoteUrgency } {
+  const urgency = input.urgency ?? (input.important ? "importante" : "normal");
+  return { ...input, urgency, important: urgency !== "normal" };
+}
+
+/** When the cat was seen: the date and time given, or when the note was written. */
+export function noteSeenAt(n: Pick<VisitNote, "date" | "time" | "createdAt">): { date: string; time: string } {
+  const written = lisbonNow(new Date(n.createdAt));
+  return { date: n.date ?? written.date, time: n.time ?? written.time };
+}
+
+/** The date and time must come together, not be in the future, and not be more than a week ago. */
+export function noteWhenProblem(n: { date?: string; time?: string }, now: Date): string | undefined {
+  if (!n.date && !n.time) return undefined;
+  if (!n.date || !n.time) return "Indique a data e a hora.";
+  const at = Date.parse(lisbonToUtc(n.date, n.time));
+  if (at > now.getTime() + 5 * 60_000) return "A data e a hora não podem ser no futuro.";
+  if (at < now.getTime() - 7 * 86_400_000) return "Só pode comentar o que viu na última semana.";
+  return undefined;
+}
 
 // ---------- alerts ("Novidades") ----------
 
@@ -218,9 +267,11 @@ export const careAlertSchema = z.object({
   createdAt: z.string().datetime(),
   /** Help requests: the alert closes for everyone once someone takes the task. */
   taskId: z.string().optional(),
+  /** Urgent comments: every volunteer hears about them, not only those looking after the cat. */
+  urgent: z.boolean().optional(),
 });
 export type CareAlert = z.infer<typeof careAlertSchema>;
-export type CareAlertDraft = Pick<CareAlert, "kind" | "message" | "important">;
+export type CareAlertDraft = Pick<CareAlert, "kind" | "message" | "important"> & { urgent?: boolean };
 
 const shortDate = (iso: string) =>
   new Intl.DateTimeFormat("pt-PT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Lisbon" }).format(new Date(iso));
@@ -251,9 +302,13 @@ export function appointmentAlert(catName: string, a: Pick<Appointment, "startsAt
   }
 }
 
-export function noteAlert(catName: string, note: Pick<VisitNote, "text" | "important">): CareAlertDraft {
+export function noteAlert(catName: string, note: Pick<VisitNote, "text" | "important" | "urgency" | "area" | "photos">): CareAlertDraft {
   const text = note.text.length > 160 ? `${note.text.slice(0, 157)}…` : note.text;
-  return { kind: "nota", message: `Sobre ${catName}: “${text}”`, important: note.important };
+  const urgency = noteUrgency(note);
+  const where = note.area ? ` (${shelterAreaLabel[note.area]})` : "";
+  const photos = note.photos?.length ? (note.photos.length === 1 ? " Com 1 fotografia." : ` Com ${note.photos.length} fotografias.`) : "";
+  const message = `${urgency === "urgente" ? "URGENTE: " : ""}Sobre ${catName}${where}: “${text}”${photos}`;
+  return urgency === "urgente" ? { kind: "nota", message, important: true, urgent: true } : { kind: "nota", message, important: urgency !== "normal" };
 }
 
 export function unreadAlerts(alerts: CareAlert[], lastSeenAt: string | undefined): CareAlert[] {
@@ -400,7 +455,7 @@ export function relevantAlerts(alerts: CareAlert[], ctx: { catIds: Set<string>; 
   return alerts.filter((a) => {
     if (a.createdAt < ctx.since) return false;
     if (a.taskId) return known.has(a.taskId) && latestForTask.get(a.taskId) === a.createdAt;
-    return ctx.catIds.has(a.catId);
+    return a.urgent || ctx.catIds.has(a.catId);
   });
 }
 

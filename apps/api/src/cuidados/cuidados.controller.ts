@@ -11,7 +11,6 @@ import {
   medicationAlert,
   medicationInputSchema,
   medicationRound,
-  noteAlert,
   transportWindow,
   visitNoteInputSchema,
   type Appointment,
@@ -285,10 +284,20 @@ export class CuidadosController {
   async addNote(@Body() body: unknown) {
     const { by, ...input } = parseBody(withAuthor.and(visitNoteInputSchema), body);
     const cat = await this.cat(input.catId);
-    const note: VisitNote = { ...input, id: randomUUID(), by, createdAt: this.now().toISOString() };
-    await this.repo.saveVisitNote(note);
-    await this.raise(cat, noteAlert(cat.name, note), by);
-    return note;
+    return this.care.addNote(cat, input, by);
+  }
+
+  /** Comments about every cat, newest first: what volunteers saw on their shifts. */
+  @Get("notas")
+  async notes(@Query("desde") since?: string) {
+    const from = since ? parseBody(z.string().datetime(), since) : new Date(this.now().getTime() - 30 * 86_400_000).toISOString();
+    const [notes, cats, care] = await Promise.all([this.repo.listVisitNotes(), this.repo.listCats(), this.repo.listCatCare()]);
+    const byId = new Map(cats.map((c) => [c.id, c]));
+    const areaOf = new Map(care.map((c) => [c.catId, c.location.area]));
+    return notes
+      .filter((n) => n.createdAt >= from && byId.has(n.catId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((n) => ({ ...n, cat: catSummary(byId.get(n.catId)!), currentArea: areaOf.get(n.catId) ?? null }));
   }
 
   // ----- alerts -----
