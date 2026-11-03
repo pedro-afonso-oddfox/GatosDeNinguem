@@ -72,6 +72,9 @@ export type VolunteerCareInput = CareData & {
   now: Date;
 };
 
+/** How far ahead the gatil shifts calendar on /conta/gatil reaches. */
+export const CALENDAR_DAYS = 62;
+
 export function buildVolunteerCare(input: VolunteerCareInput) {
   const { account, now } = input;
   const prefs = input.prefs ?? defaultCarePrefs;
@@ -83,7 +86,16 @@ export function buildVolunteerCare(input: VolunteerCareInput) {
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .slice(0, 5)
     .map((sh) => ({ id: sh.id, title: sh.title, startsAt: sh.startsAt, endsAt: sh.endsAt, location: sh.location, free: freeSpots(sh) }));
-  const base = { volunteer: duty.isVolunteer, phoneMissing: !account.phone, prefs, today: lisbonNow(now).date, gatilShifts };
+  // Every gatil shift from today to two months ahead, for the month calendar: the person's own ones marked.
+  const calendarEnd = new Date(now.getTime() + CALENDAR_DAYS * dayMs).toISOString();
+  const gatilCalendar = input.shifts
+    .filter((sh) => isGatilShift(sh) && lisbonDate(sh.startsAt) >= lisbonNow(now).date && sh.startsAt <= calendarEnd)
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+    .map((sh) => ({
+      id: sh.id, title: sh.title, startsAt: sh.startsAt, endsAt: sh.endsAt, location: sh.location, notes: sh.notes,
+      capacity: sh.capacity, free: freeSpots(sh), mine: isMine(sh), team: sh.signups.map((x) => x.name),
+    }));
+  const base = { volunteer: duty.isVolunteer, phoneMissing: !account.phone, prefs, today: lisbonNow(now).date, gatilShifts, gatilCalendar };
   if (!duty.isVolunteer) {
     return { ...base, shift: null, isToday: false, during: [] as CareRoundItem[], rest: [] as CareRoundItem[], cats: [] as CatGuide[], transports: [] as Transport[], tasks: { open: [] as CareTask[], mine: [] as CareTask[] }, notifications: [] as NotificationGroup[], unread: 0, commentCats: [] as CommentCat[], recentNotes: [] as TeamNote[], me: null as string | null };
   }

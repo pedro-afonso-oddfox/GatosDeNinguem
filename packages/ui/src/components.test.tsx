@@ -19,6 +19,9 @@ import {
   SiteHeader,
   StepWizard,
   TextField,
+  MonthCalendar,
+  addMonths,
+  monthCells,
 } from "./index";
 
 describe("Button", () => {
@@ -321,5 +324,31 @@ describe("Carousel", () => {
   it("renders nothing without photos", () => {
     const { container } = render(<Carousel slides={[]} label="Fotografias do gatil" />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("MonthCalendar", () => {
+  it("lays out a month Monday first and moves between months", () => {
+    expect(monthCells("2026-11").slice(0, 7)).toEqual(Array(6).fill(null).concat("2026-11-01"));
+    expect(addMonths("2026-12", 1)).toBe("2027-01");
+    expect(addMonths("2026-01", -1)).toBe("2025-12");
+  });
+
+  it("makes busy days buttons with a full spoken date and leaves empty days quiet", async () => {
+    const user = userEvent.setup();
+    const onSelectDay = vi.fn();
+    const onMonthChange = vi.fn();
+    const { container } = render(
+      <MonthCalendar label="Turnos" month="2026-11" onMonthChange={onMonthChange} today="2026-11-02" onSelectDay={onSelectDay}
+        days={{ "2026-11-07": { tone: "open", short: "2 lugares", summary: "2 lugares livres" }, "2026-11-14": { tone: "mine", summary: "o seu turno" } }}
+        legend={[{ tone: "open", label: "Com lugar" }]} />,
+    );
+    expect(screen.getByText("Novembro de 2026")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /novembro/ })).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "sábado, 7 de novembro: 2 lugares livres" }));
+    expect(onSelectDay).toHaveBeenCalledWith("2026-11-07");
+    await user.click(screen.getByRole("button", { name: "Mês seguinte" }));
+    expect(onMonthChange).toHaveBeenCalledWith("2026-12");
+    expect(await axeViolations(container)).toEqual([]);
   });
 });
