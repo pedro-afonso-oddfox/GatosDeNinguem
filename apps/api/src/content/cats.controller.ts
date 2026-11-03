@@ -5,6 +5,7 @@ import { CatAlertService } from "../alertas/cat-alert.service";
 import { AdminGuard } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
+import { PromotionService } from "../promocao/promotion.service";
 import { TranslationService } from "../traducao/translation.service";
 
 /** Public view of a cat: private adopter data is never sent. */
@@ -21,7 +22,7 @@ function stampDates(cat: Cat, now: string) {
 
 @Controller("cats")
 export class CatsController {
-  constructor(@Inject(API_OPTIONS) private readonly options: ApiOptions, @Inject(CatAlertService) private readonly alerts: CatAlertService) {}
+  constructor(@Inject(API_OPTIONS) private readonly options: ApiOptions, @Inject(CatAlertService) private readonly alerts: CatAlertService, @Inject(PromotionService) private readonly social: PromotionService) {}
   private get repo() { return this.options.repository; }
   private get translations() { return new TranslationService(this.options); }
 
@@ -65,6 +66,7 @@ export class CatsController {
     await this.repo.saveCat(cat);
     await this.options.onContentChanged({ type: "cat", path: `/adotar/${cat.slug}` });
     await this.announce(cat);
+    await this.social.catSaved(undefined, cat);
     return cat;
   }
 
@@ -80,6 +82,7 @@ export class CatsController {
     await this.repo.saveCat(next);
     await this.options.onContentChanged({ type: "cat", path: `/adotar/${next.slug}` });
     if (current.status !== "para-adocao") await this.announce(next);
+    await this.social.catSaved(current, next);
     return next;
   }
 

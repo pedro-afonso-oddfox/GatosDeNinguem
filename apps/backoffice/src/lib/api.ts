@@ -6,6 +6,7 @@ import { cuidadosHttp, type CuidadosApi } from "./cuidadosApi";
 import { lojaHttp, type LojaApi } from "./lojaApi";
 import { patinhasHttp, type PatinhasApi } from "./patinhasApi";
 import type { Author, SponsorLetter, SponsorLetterInput } from "@gn/domain";
+import type { SocialRules } from "@gn/domain";
 import type { Cat, CatInput, FosterPlacement, Impact, Page, Partner, Post, PostInput, Promotion, PromotionChannel, PromotionEdit, Redirect, SeoFields, SeoIssue, SeoSettings, Shift, ShiftInput, Sponsorship, StoredFosterApplication, WeeklyRule } from "./types";
 
 export type AuditItem = { id: string; kind: "pagina" | "gato" | "noticia"; label: string; path: string; title: string; description: string; noindex: boolean };
@@ -45,6 +46,9 @@ export interface Api extends PatinhasApi, CuidadosApi, LojaApi, AlertasApi {
   promotionChannels(): Promise<PromotionChannelInfo[]>;
   editPromotion(id: string, edit: PromotionEdit): Promise<PromotionView>;
   promotionAction(id: string, action: "aprovar" | "rascunho" | "cancelar" | "publicar"): Promise<PromotionView>;
+  /** Automatic publication triggers (Redes sociais › Gatilhos). */
+  socialRules(): Promise<SocialRules>;
+  saveSocialRules(rules: SocialRules): Promise<SocialRules>;
   pages(): Promise<Page[]>;
   updatePage(id: string, changes: Partial<Pick<Page, "heading" | "intro" | "gallery" | "carousel" | "strollingCat">>): Promise<Page>;
   /** Stores a photo (already resized) and returns its public address. */
@@ -113,6 +117,8 @@ export function httpApi(baseUrl: string, token: string): Api {
     promotionChannels: () => call("GET", "/promocoes/canais"),
     editPromotion: (id, edit) => call("PATCH", `/promocoes/${id}`, edit),
     promotionAction: (id, action) => call("POST", `/promocoes/${id}/${action}`),
+    socialRules: () => call("GET", "/promocoes/gatilhos"),
+    saveSocialRules: (rules) => call("PUT", "/promocoes/gatilhos", rules),
     pages: () => call("GET", "/pages"),
     updatePage: (id, changes) => call("PATCH", `/pages/${id}`, changes),
     uploadPhoto: (photo) => call("POST", "/uploads", photo),

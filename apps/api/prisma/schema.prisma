@@ -79,12 +79,15 @@ model CatAlertSent {
 }
 
 // Social posts, stories and the newsletter email sent a week before each event.
+/// Social network publications: event promotions, help requests and the automatic cat posts.
 model Promotion {
-  id            String   @id
-  postId        String   @unique
+  id            String    @id
+  /// What it is about: the post id for events and help requests, "gato-novo:<cat id>" and so on.
+  sourceKey     String    @unique
   status        String
   scheduledFor  DateTime
-  eventStartsAt DateTime
+  /// When it stops being posted (the event's start or the request's end), if ever.
+  eventStartsAt DateTime?
   data          Json
 
   @@index([status, scheduledFor])

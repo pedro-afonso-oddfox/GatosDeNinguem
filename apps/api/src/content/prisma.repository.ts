@@ -5,12 +5,14 @@ import { fosterApplicationSchema, fosterApplicationStatus, fosterPlacementSchema
 import { itemDonationSchema, itemDonationStatus, productSchema, seedShopSettings, shopOrderSchema, shopSettingsSchema, shopSpendingSchema, type Product, type ShopOrder, type ShopSettings, type ShopSpending, type StoredItemDonation } from "@gn/domain";
 import { z } from "zod";
 import { catAlertSentSchema, catAlertSubscriberSchema, type CatAlertSent, type CatAlertSubscriber } from "@gn/domain";
+import { promotionEnd, promotionKey, withDefaultRules, type SocialRules } from "@gn/domain";
 import { adoptionInterestSchema, catSchema, impactSchema, pageSchema, partnerApplicationSchema, partnerSchema, postSchema, promotionSchema, seoSettingsSchema, type Cat, type Impact, type NewsletterSignup, type Page, type Partner, type Post, type Promotion, type Redirect, type SeoSettings } from "@gn/domain";
 import type { ContentRepository, StoredAdoptionInterest, StoredPartnerApplication } from "./repository";
 
 const SEO_KEY = "seo";
 const IMPACT_KEY = "impact";
 const SHOP_KEY = "loja";
+const SOCIAL_RULES_KEY = "redes-sociais:gatilhos";
 
 /** PostgreSQL storage. Documents are re-validated on read so bad rows fail loudly. */
 export class PrismaContentRepository implements ContentRepository {
@@ -105,11 +107,12 @@ export class PrismaContentRepository implements ContentRepository {
     await this.db.catAlertSent.upsert({ where: { catId: a.catId }, create: { catId: a.catId, ...data }, update: data });
   }
 
-  async listPromotions() { return (await this.db.promotion.findMany({ orderBy: { eventStartsAt: "asc" } })).map((r) => promotionSchema.parse(r.data)); }
+  async listPromotions() { return (await this.db.promotion.findMany({ orderBy: { scheduledFor: "asc" } })).map((r) => promotionSchema.parse(r.data)); }
   async getPromotion(id: string) { const r = await this.db.promotion.findUnique({ where: { id } }); return r ? promotionSchema.parse(r.data) : undefined; }
-  async getPromotionByPost(postId: string) { const r = await this.db.promotion.findUnique({ where: { postId } }); return r ? promotionSchema.parse(r.data) : undefined; }
+  async getPromotionBySource(key: string) { const r = await this.db.promotion.findUnique({ where: { sourceKey: key } }); return r ? promotionSchema.parse(r.data) : undefined; }
   async savePromotion(p: Promotion) {
-    const data = { postId: p.postId, status: p.status, scheduledFor: new Date(p.scheduledFor), eventStartsAt: new Date(p.eventStartsAt), data: p as object };
+    const end = promotionEnd(p);
+    const data = { sourceKey: promotionKey(p), status: p.status, scheduledFor: new Date(p.scheduledFor), eventStartsAt: end ? new Date(end) : null, data: p as object };
     await this.db.promotion.upsert({ where: { id: p.id }, create: { id: p.id, ...data }, update: data });
     return p;
   }
@@ -204,6 +207,15 @@ export class PrismaContentRepository implements ContentRepository {
   async saveShopSettings(x: ShopSettings) {
     await this.db.setting.upsert({ where: { key: SHOP_KEY }, create: { key: SHOP_KEY, value: x as object }, update: { value: x as object } });
     return x;
+  }
+
+  async getSocialRules() {
+    const r = await this.db.setting.findUnique({ where: { key: SOCIAL_RULES_KEY } });
+    return withDefaultRules(r?.value as Partial<SocialRules> | undefined);
+  }
+  async saveSocialRules(rules: SocialRules) {
+    await this.db.setting.upsert({ where: { key: SOCIAL_RULES_KEY }, create: { key: SOCIAL_RULES_KEY, value: rules as object }, update: { value: rules as object } });
+    return rules;
   }
 
   async getSeoSettings() {

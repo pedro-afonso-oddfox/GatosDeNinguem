@@ -1,10 +1,13 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { channelProblem, eventWhen, promotionChannelLabel, promotionChannels, promotionStatusLabel, SOCIAL_TEXT_MAX, type PromotionChannel, type PromotionStatus } from "@gn/domain";
+import { useSearchParams } from "react-router-dom";
+import { channelProblem, eventWhen, promotionChannelLabel, promotionChannels, promotionEnd, promotionSourceLabel, promotionStatusLabel, SOCIAL_TEXT_MAX, type PromotionChannel, type PromotionStatus } from "@gn/domain";
 import { Badge, Button, Checkbox, Notice, TextArea, TextField, type Tone } from "@gn/ui";
 import { errorMessage, useApi, type PromotionView } from "../lib/api";
 import { dayLabel, lisbonDate, lisbonToUtc, timeLabel } from "../lib/dates";
 import { photoSrc, preparePhoto } from "../lib/photos";
+import { AppealsPanel } from "../components/AppealsPanel";
+import { SocialRulesPanel } from "../components/SocialRulesPanel";
 
 const tone: Record<PromotionStatus, Tone> = { rascunho: "warning", aprovada: "info", "a-publicar": "info", publicada: "success", "com-erros": "error", cancelada: "neutral" };
 const services: { name: string; channels: PromotionChannel[] }[] = [
@@ -16,11 +19,31 @@ const services: { name: string; channels: PromotionChannel[] }[] = [
 const list_ = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} e ${names.at(-1)}` : names[0] ?? "");
 const when = (iso: string) => `${dayLabel(iso)}, às ${timeLabel(iso)}`;
 
+type Tab = "agenda" | "pedidos" | "gatilhos";
+const tabs: [Tab, string][] = [["agenda", "Agenda"], ["pedidos", "Pedidos de ajuda"], ["gatilhos", "Gatilhos"]];
+
 /**
- * Each event gets a promotion a week before: Facebook, Instagram and the newsletter.
- * The site writes the draft; a manager checks it once and it goes out on its own.
+ * Everything the site posts on the social networks: the agenda of publications (events, help requests,
+ * the cat of the day…), the help requests managers create, and the triggers that decide what goes out when.
  */
 export function PromocaoPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = (tabs.find(([k]) => k === params.get("ver"))?.[0] ?? "agenda") as Tab;
+  return (
+    <div className="gn-stack gn-stack--m">
+      <h1>Redes sociais</h1>
+      <div className="tabs" role="tablist" aria-label="Redes sociais">
+        {tabs.map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} className="tabs__tab" onClick={() => setParams(key === "agenda" ? {} : { ver: key })}>{label}</button>
+        ))}
+      </div>
+      {tab === "agenda" ? <Agenda /> : tab === "pedidos" ? <AppealsPanel /> : <SocialRulesPanel />}
+    </div>
+  );
+}
+
+/** Publications waiting for approval, scheduled and already out. The site writes them; a manager checks what the triggers do not approve on their own. */
+function Agenda() {
   const api = useApi();
   const promotions = useQuery({ queryKey: ["promotions"], queryFn: () => api.promotions() });
   const channels = useQuery({ queryKey: ["promotion-channels"], queryFn: () => api.promotionChannels() });
@@ -28,7 +51,9 @@ export function PromocaoPage() {
   const list = promotions.data ?? [];
   const toReview = list.filter((p) => p.status === "rascunho");
   const scheduled = list.filter((p) => p.status === "aprovada" || p.status === "a-publicar");
-  const done = list.filter((p) => p.status === "publicada" || p.status === "com-erros" || p.status === "cancelada").reverse();
+  const failed = list.filter((p) => p.status === "com-erros");
+  // Most recent first, and only the last few: the cat of the day adds one every day.
+  const done = list.filter((p) => p.status === "publicada" || p.status === "cancelada").sort((a, b) => (b.lastPublishedAt ?? b.updatedAt).localeCompare(a.lastPublishedAt ?? a.updatedAt)).slice(0, 15);
   const notReady = new Set(channels.data?.filter((c) => !c.ready).map((c) => c.channel));
   const missing = services.filter((s) => s.channels.some((c) => notReady.has(c))).map((s) => s.name);
 
@@ -45,19 +70,17 @@ export function PromocaoPage() {
 
   return (
     <div className="gn-stack gn-stack--l">
-      <div className="gn-stack gn-stack--s">
-        <h1>Promoção de eventos</h1>
-        <p className="gn-lead">Uma semana antes de cada evento sai uma publicação no Facebook e na Instagram, uma story e um email aos subscritores. Basta rever e aprovar uma vez.</p>
-        <p className="small muted">Os eventos são as notícias do tipo Evento com dia e local, em <a href="/noticias">Notícias</a>.</p>
-      </div>
+      <p className="gn-lead">O que sai no Facebook, na Instagram e por email: o gato do dia, os gatos novos, os eventos e os pedidos de ajuda. O que precisar do seu OK aparece em “Por aprovar”.</p>
+      <p className="small muted">Os eventos são as notícias do tipo Evento com dia e local, em <a href="/noticias">Notícias</a>. Quando e quantas vezes sai cada coisa escolhe-se em <a href="/promocao?ver=gatilhos">Gatilhos</a>.</p>
       {promotions.isError ? <Notice tone="error" title="Não foi possível carregar">{errorMessage(promotions.error)}</Notice> : null}
       {missing.length > 0 ? (
         <Notice tone="warning" title={`Por ligar: ${list_(missing)}`}>
           <p className="small">Pode aprovar à mesma. O que não estiver ligado no dia fica marcado para tentar de novo.</p>
         </Notice>
       ) : null}
+      {failed.length ? section("Com erros", failed, "") : null}
       {section("Por aprovar", toReview, "Nada por aprovar.")}
-      {section("Agendadas", scheduled, "Nenhuma promoção agendada.")}
+      {section("Agendadas", scheduled, "Nenhuma publicação agendada.")}
       {done.length ? section("Já saíram", done, "") : null}
     </div>
   );
@@ -69,11 +92,12 @@ function PromotionItem({ promotion: p, open, onToggle }: { promotion: PromotionV
     <li className="shift">
       <div className="shift__head">
         <p className="shift__title">{p.postTitle}</p>
-        <Badge tone={tone[p.status]}>{promotionStatusLabel[p.status]}</Badge>
+        <span className="badges"><Badge tone="neutral">{promotionSourceLabel[p.source]}</Badge> <Badge tone={tone[p.status]}>{promotionStatusLabel[p.status]}</Badge></span>
       </div>
-      <p className="small">Evento: {eventWhen({ startsAt: p.eventStartsAt })}</p>
-      {p.status === "rascunho" || p.status === "aprovada" ? <p className="small">Sai {when(p.scheduledFor)}</p> : null}
-      {p.publishedAt ? <p className="small">Saiu {when(p.publishedAt)}</p> : null}
+      {p.eventStartsAt ? <p className="small">Evento: {eventWhen({ startsAt: p.eventStartsAt })}</p> : null}
+      {p.status === "rascunho" || p.status === "aprovada" ? <p className="small">{p.timesPublished > 0 ? "Volta a sair" : "Sai"} {when(p.scheduledFor)}</p> : null}
+      {repeats(p) ? <p className="small muted">{repeats(p)}</p> : null}
+      {p.lastPublishedAt ?? p.publishedAt ? <p className="small">{p.timesPublished > 1 ? `Já saiu ${p.timesPublished} vezes, a última ` : "Saiu "}{when((p.lastPublishedAt ?? p.publishedAt)!)}</p> : null}
       {p.note ? <p className="small"><strong>{p.note}</strong></p> : null}
       {failed.length && p.status === "com-erros" ? <p className="small">{failed.length === 1 ? "1 canal falhou" : `${failed.length} canais falharam`}: abra para ver porquê e tentar de novo.</p> : null}
       <div>
@@ -84,6 +108,15 @@ function PromotionItem({ promotion: p, open, onToggle }: { promotion: PromotionV
       {open ? <PromotionEditor promotion={p} onDone={onToggle} /> : null}
     </li>
   );
+}
+
+/** "Repete de 3 em 3 dias até 15 de novembro" */
+function repeats(p: PromotionView): string | undefined {
+  if (!p.repeatEveryDays || p.status === "publicada" || p.status === "cancelada") return undefined;
+  const every = p.repeatEveryDays === 1 ? "todos os dias" : `de ${p.repeatEveryDays} em ${p.repeatEveryDays} dias`;
+  const end = promotionEnd(p);
+  const until = p.source === "evento" ? "até ao dia do evento" : end ? `até ${dayLabel(end)}` : p.source === "apelo" ? "até ser resolvido" : undefined;
+  return [`Repete ${every}`, until, p.maxTimes ? `(${p.maxTimes} vezes ao todo)` : undefined].filter(Boolean).join(" ");
 }
 
 function PromotionEditor({ promotion: p, onDone }: { promotion: PromotionView; onDone: () => void }) {
@@ -97,13 +130,20 @@ function PromotionEditor({ promotion: p, onDone }: { promotion: PromotionView; o
   const [emailBody, setEmailBody] = useState(p.emailBody);
   const [day, setDay] = useState(lisbonDate(p.scheduledFor));
   const [time, setTime] = useState(timeLabel(p.scheduledFor));
+  const [every, setEvery] = useState(String(p.repeatEveryDays ?? 0));
+  const end = promotionEnd(p);
+  const [untilDay, setUntilDay] = useState(p.source === "evento" || !p.until ? "" : lisbonDate(p.until));
   const [photoError, setPhotoError] = useState<string>();
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const id = `promo-${p.id}`;
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["promotions"] });
-  const save = () => api.editPromotion(p.id, { channels, text, imageUrl: imageUrl ?? null, emailSubject, emailBody, scheduledFor: lisbonToUtc(day, time) });
+  const save = () => api.editPromotion(p.id, {
+    channels, text, imageUrl: imageUrl ?? null, emailSubject, emailBody, scheduledFor: lisbonToUtc(day, time),
+    repeatEveryDays: Math.max(0, Math.round(Number(every) || 0)),
+    ...(p.source === "evento" ? {} : { until: untilDay ? lisbonToUtc(untilDay, "23:59") : null }),
+  });
   const run = useMutation({
     mutationFn: async (action: "guardar" | "aprovar" | "rascunho" | "cancelar" | "publicar") => {
       if (editable && action !== "cancelar" && action !== "rascunho") await save();
@@ -166,11 +206,21 @@ function PromotionEditor({ promotion: p, onDone }: { promotion: PromotionView; o
       </div>
 
       <TextArea id={`${id}-text`} label="Texto das publicações" hint="O mesmo texto vai para o Facebook e a Instagram. Na Instagram as ligações não se podem clicar." rows={10} value={text} onChange={(e) => setText(e.target.value)} recommended={{ min: 80, max: SOCIAL_TEXT_MAX }} />
-      <TextField id={`${id}-subject`} label="Assunto do email" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
-      <TextArea id={`${id}-email`} label="Texto do email" hint="No fim junta-se sozinha a ligação para deixar de receber." rows={10} value={emailBody} onChange={(e) => setEmailBody(e.target.value)} />
+      {channels.includes("email") ? (
+        <>
+          <TextField id={`${id}-subject`} label="Assunto do email" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
+          <TextArea id={`${id}-email`} label="Texto do email" hint="O email só sai uma vez, mesmo que as publicações se repitam. No fim junta-se sozinha a ligação para deixar de receber." rows={10} value={emailBody} onChange={(e) => setEmailBody(e.target.value)} />
+        </>
+      ) : null}
       <div className="gn-stack gn-stack--s">
-        <TextField id={`${id}-day`} label="Dia em que sai" type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+        <TextField id={`${id}-day`} label={p.timesPublished > 0 ? "Dia em que volta a sair" : "Dia em que sai"} type="date" value={day} onChange={(e) => setDay(e.target.value)} />
         <TextField id={`${id}-time`} label="Hora" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+        <TextField id={`${id}-every`} label="Repetir de quantos em quantos dias" hint="0 para sair só uma vez." type="number" inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value)} />
+        {p.source === "evento" ? (
+          end ? <p className="small muted">As repetições param no dia do evento.</p> : null
+        ) : (
+          <TextField id={`${id}-until`} label="Último dia (opcional)" hint={p.source === "apelo" ? "Sem data, repete até marcar o pedido como resolvido." : undefined} type="date" value={untilDay} onChange={(e) => setUntilDay(e.target.value)} />
+        )}
       </div>
       </fieldset>
 
@@ -186,8 +236,8 @@ function PromotionEditor({ promotion: p, onDone }: { promotion: PromotionView; o
           </Button>
         ) : null}
         {p.status === "aprovada" ? <Button variant="quiet" onClick={() => run.mutate("rascunho")} disabled={run.isPending}>Suspender (voltar a por aprovar)</Button> : null}
-        {editable ? <Button variant="quiet" onClick={() => run.mutate("cancelar")} disabled={run.isPending}>Não promover este evento</Button> : null}
-        {p.status === "cancelada" && new Date(p.eventStartsAt) > new Date() ? <Button variant="secondary" onClick={() => run.mutate("rascunho")} disabled={run.isPending}>Voltar a promover</Button> : null}
+        {editable ? <Button variant="quiet" onClick={() => run.mutate("cancelar")} disabled={run.isPending}>{p.source === "evento" ? "Não promover este evento" : "Não publicar"}</Button> : null}
+        {p.status === "cancelada" && (!end || new Date(end) > new Date()) ? <Button variant="secondary" onClick={() => run.mutate("rascunho")} disabled={run.isPending}>Voltar a promover</Button> : null}
       </div>
     </div>
   );

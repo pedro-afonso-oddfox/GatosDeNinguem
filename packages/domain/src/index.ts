@@ -19,3 +19,4 @@ export * from "./padrinhos";
 export * from "./datas";
 export * from "./legal";
 export * from "./traducao";
+export * from "./redes-sociais";

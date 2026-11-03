@@ -2,6 +2,7 @@ import type { Appointment, CareAlert, CareNotificationPrefs, CareTask, CatCare, 
 import type { FosterPlacement, Shift, SponsorLetter, Sponsorship, StoredFosterApplication } from "@gn/domain";
 import type { Product, ShopOrder, ShopSettings, ShopSpending, StoredItemDonation } from "@gn/domain";
 import type { CatAlertSent, CatAlertSubscriber } from "@gn/domain";
+import type { SocialRules } from "@gn/domain";
 import type { AdoptionInterest, Cat, Impact, NewsletterSignup, Page, Partner, PartnerApplication, Post, Promotion, Redirect, SeoSettings } from "@gn/domain";
 
 export type StoredAdoptionInterest = AdoptionInterest & { id: string; receivedAt: string };
@@ -51,10 +52,14 @@ export interface ContentRepository {
   getCatAlertSent(catId: string): Promise<CatAlertSent | undefined>;
   saveCatAlertSent(a: CatAlertSent): Promise<void>;
 
-  /** Event promotions (social posts and email a week before), soonest event first. */
+  /** Social network publications (events, help requests, cats), soonest first. */
   listPromotions(): Promise<Promotion[]>;
   getPromotion(id: string): Promise<Promotion | undefined>;
-  getPromotionByPost(postId: string): Promise<Promotion | undefined>;
+  /** By what it is about: the post id for events and help requests, "gato-novo:<cat id>" and so on. */
+  getPromotionBySource(key: string): Promise<Promotion | undefined>;
+  /** The automatic publication triggers (Redes sociais › Gatilhos); defaults until a manager saves them. */
+  getSocialRules(): Promise<SocialRules>;
+  saveSocialRules(rules: SocialRules): Promise<SocialRules>;
   savePromotion(p: Promotion): Promise<Promotion>;
 
   listShifts(range?: { from?: string; to?: string }): Promise<Shift[]>;

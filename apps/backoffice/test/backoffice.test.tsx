@@ -218,6 +218,45 @@ describe("Promoção de eventos", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("creates a vet emergency that goes out on the social networks every few days, then marks it resolved", async () => {
+    const user = userEvent.setup();
+    const { api, container } = renderAt("/promocao?ver=pedidos");
+    await user.click(await screen.findByRole("button", { name: "Novo pedido de ajuda" }));
+    await user.type(screen.getByLabelText("Título"), "O Tobias precisa de uma cirurgia");
+    await user.type(screen.getByLabelText(/O que se passa/), "Partiu um dente e tem uma infeção: a cirurgia custa 380 €.");
+    await user.selectOptions(screen.getByLabelText("Gato (opcional)"), "Tobias");
+    expect(screen.getByLabelText("Donativos")).toBeChecked();
+    expect((screen.getByLabelText("Repetir de quantos em quantos dias") as HTMLInputElement).value).toBe("2");
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Criar pedido" }));
+    await waitFor(() => expect(api.createPost).toHaveBeenCalled());
+    const input = vi.mocked(api.createPost).mock.calls[0]![0];
+    expect(input).toMatchObject({ category: "urgente", cta: { href: "/ajudar/doar" }, appeal: { kind: "emergencia-veterinaria", catId: "cat-1", everyDays: 2, asks: ["donativos", "padrinhos", "familia-temporaria"] } });
+    // Starts today at the trigger's time (12:00 in Lisbon).
+    expect(input.appeal!.startsAt).toMatch(/T1[12]:00:00\.000Z$/);
+    expect(input.slug).toMatch(/^o-tobias-precisa-de-uma-cirurgia-\d{4}-\d{2}-\d{2}$/);
+
+    await user.click(await screen.findByRole("button", { name: /Marcar como resolvido.*O Tobias precisa de uma cirurgia/ }));
+    await waitFor(() => expect(api.updatePost).toHaveBeenCalledWith(expect.any(String), { appeal: expect.objectContaining({ resolvedAt: expect.any(String) }) }));
+    expect(await screen.findByText("Resolvido")).toBeInTheDocument();
+  });
+
+  it("changes when the cat of the day goes out", async () => {
+    const user = userEvent.setup();
+    const { api, container } = renderAt("/promocao?ver=gatilhos");
+    const hour = await screen.findByLabelText("Hora", { selector: "#gatilho-gato-do-dia-hora" });
+    await user.clear(hour);
+    await user.type(hour, "20:30");
+    await user.click(screen.getByLabelText("Ligado", { selector: "#gatilho-a-espera-on" }));
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Guardar gatilhos" }));
+    await waitFor(() => expect(api.saveSocialRules).toHaveBeenCalled());
+    const saved = vi.mocked(api.saveSocialRules).mock.calls[0]![0];
+    expect(saved["gato-do-dia"].hour).toBe("20:30");
+    expect(saved["a-espera"].on).toBe(true);
+    expect(await screen.findByText("Gatilhos guardados")).toBeInTheDocument();
+  });
+
   it("asks for the day and place when a news post is an event", async () => {
     const user = userEvent.setup();
     const { api } = renderAt("/noticias");
