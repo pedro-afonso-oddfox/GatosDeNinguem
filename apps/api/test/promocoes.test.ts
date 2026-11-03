@@ -28,6 +28,9 @@ beforeAll(async () => {
   });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
+  // These tests follow one event promotion, sent once; the triggers have their own tests (redes-sociais.test.ts).
+  const rules = await repo.getSocialRules();
+  await repo.saveSocialRules({ ...rules, evento: { ...rules.evento, everyDays: 0 }, "gato-do-dia": { ...rules["gato-do-dia"], on: false }, "gato-novo": { ...rules["gato-novo"], on: false } });
   await repo.saveNewsletterSignup({ email: "ana@exemplo.pt", interests: ["eventos"], consent: true, subscribedAt: clock.toISOString() });
   await repo.saveNewsletterSignup({ email: "rui@exemplo.pt", interests: ["adocao"], consent: true, subscribedAt: clock.toISOString() });
 });
@@ -110,7 +113,7 @@ describe("event promotions", () => {
   it("goes back for approval when an approved event moves, and cancels when it is deleted", async () => {
     clock = new Date("2026-10-24T10:00:00.000Z");
     const post = (await req("POST", "/posts", { ...event, slug: "feira-de-adocao", title: "Feira de adoção" })).json();
-    const promo = () => repo.getPromotionByPost(post.id);
+    const promo = () => repo.getPromotionBySource(post.id);
     await req("PATCH", `/promocoes/${(await promo())!.id}`, { channels: ["facebook-post", "email"] });
     await req("POST", `/promocoes/${(await promo())!.id}/aprovar`);
     await req("PATCH", `/posts/${post.id}`, { event: { ...event.event, startsAt: "2026-11-18T15:00:00.000Z", endsAt: "2026-11-18T19:00:00.000Z" } });

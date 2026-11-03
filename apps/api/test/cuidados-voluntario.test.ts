@@ -54,6 +54,10 @@ describe("the volunteer's care page", () => {
     expect(notYet).toMatchObject({ volunteer: false, shift: null, cats: [] });
     // Someone not on a shift yet is offered the gatil shifts with room, to join from their own page.
     expect(notYet.gatilShifts.map((s: { id: string }) => s.id)).toEqual(["shift-1", "shift-2"]);
+    // The month calendar gets every gatil shift ahead, full or not, with who is going.
+    expect(notYet.gatilCalendar.map((s: { id: string; mine: boolean }) => [s.id, s.mine])).toEqual([["shift-1", false], ["shift-2", false]]);
+    const ana_ = (await req("GET", "/conta/eu/cuidados", undefined, ana)).json();
+    expect(ana_.gatilCalendar[0]).toMatchObject({ id: "shift-1", mine: true, team: ["Ana Ribeiro"], free: 3 });
   });
 
   it("shows today's shift, the doses to give during it, and how to look after each cat", async () => {

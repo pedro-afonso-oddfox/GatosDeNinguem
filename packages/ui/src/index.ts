@@ -13,3 +13,4 @@ export { SearchPreview } from "./components/SearchPreview";
 export { NextStep, ShareBar, ToggleButton } from "./components/Engagement";
 export { Modal, useModalHistory } from "./components/Modal";
 export { UiTextProvider, ptUiText, useUiText, type UiText } from "./components/UiText";
+export { MonthCalendar, addMonths, monthCells, type CalendarDay } from "./components/MonthCalendar";

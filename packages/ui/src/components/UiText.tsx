@@ -31,6 +31,10 @@ export type UiText = {
   startAutoplay: string;
   slideOf: (i: number, count: number) => string;
   photoOf: (i: number, count: number) => string;
+  previousMonth: string;
+  nextMonth: string;
+  thisMonth: string;
+  today: string;
 };
 
 export const ptUiText: UiText = {
@@ -59,6 +63,10 @@ export const ptUiText: UiText = {
   startAutoplay: "Passar automaticamente",
   slideOf: (i, count) => `${i} de ${count}`,
   photoOf: (i, count) => `Fotografia ${i} de ${count}`,
+  previousMonth: "Mês anterior",
+  nextMonth: "Mês seguinte",
+  thisMonth: "Voltar a este mês",
+  today: "hoje",
 };
 
 const Ctx = createContext<UiText>(ptUiText);

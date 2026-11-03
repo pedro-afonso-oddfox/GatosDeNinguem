@@ -29,7 +29,7 @@ export const menu: MenuGroup[] = [
   {
     label: "Divulgação",
     items: [
-      { href: "/promocao", label: "Promoção" },
+      { href: "/promocao", label: "Redes sociais" },
       { href: "/seo", label: "SEO" },
       { href: "/idiomas", label: "Idiomas" },
     ],

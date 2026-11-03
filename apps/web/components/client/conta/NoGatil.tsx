@@ -16,13 +16,15 @@ import {
   type NotificationGroup,
   type VolunteerCare,
 } from "@gn/domain";
-import { Badge, Button, Checkbox, Notice, TextArea } from "@gn/ui";
+import { Badge, Button, Checkbox, Modal, MonthCalendar, Notice, TextArea, useModalHistory, type CalendarDay } from "@gn/ui";
 import { CUIDADOS_EVENT, cuidadosClient, tryAsDemoVolunteer, type DoseRef } from "@/lib/cuidados";
 import { CommentWindow, NoteCard, TeamComments, useCommentWindow } from "./ComentarGato";
 
 const dayLong = new Intl.DateTimeFormat("pt-PT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Lisbon" });
 const dayShort = new Intl.DateTimeFormat("pt-PT", { day: "numeric", month: "short", timeZone: "Europe/Lisbon" });
 const hour = new Intl.DateTimeFormat("pt-PT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Lisbon" });
+const dayKey = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Lisbon" });
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const when = (iso: string) => `${dayShort.format(new Date(iso))}, ${hour.format(new Date(iso))}`;
 /** "há 5 minutos", "ontem às 21:30"; the full date and time on hover. */
 const Ago = ({ iso }: { iso: string }) => <time dateTime={iso} title={`${formatDate(iso)}, ${formatHour(iso)}`}>{timeAgo(iso)}</time>;
@@ -117,6 +119,7 @@ export function NoGatil() {
           ))}
         </section>
       ) : null}
+      {care.shift ? <JoinShift care={care} act={act} /> : null}
       <Notifications care={care} act={act} />
       <MutePrefs care={care} act={act} />
     </div>
@@ -363,28 +366,78 @@ function HowToJoin({ phoneMissing, onTryDemo }: { phoneMissing: boolean; onTryDe
   );
 }
 
-/** Gatil shifts with room, joined in one tap with the account's own name and mobile number. */
+type CalendarShift = VolunteerCare["gatilCalendar"][number];
+
+/**
+ * The gatil shifts on a month calendar: the person's own days in black, days with room marked.
+ * Pressing a day opens a window with that day's shifts, who is going, and "Inscrever-me neste turno".
+ */
 function JoinShift({ care, act }: { care: VolunteerCare; act: Act }) {
   const client = cuidadosClient();
+  const modal = useModalHistory();
+  const [month, setMonth] = useState(care.today.slice(0, 7));
+  const [selected, setSelected] = useState<string>();
   if (care.phoneMissing) return null;
+
+  const byDay = new Map<string, CalendarShift[]>();
+  for (const s of care.gatilCalendar) {
+    const key = dayKey.format(new Date(s.startsAt));
+    byDay.set(key, [...(byDay.get(key) ?? []), s]);
+  }
+  const days: Record<string, CalendarDay> = {};
+  for (const [date, list] of byDay) {
+    const mine = list.some((s) => s.mine);
+    const free = list.reduce((n, s) => n + s.free, 0);
+    days[date] = mine
+      ? { tone: "mine", short: "O seu turno", summary: "está inscrito neste dia" }
+      : free > 0
+        ? { tone: "open", short: free === 1 ? "1 lugar" : `${free} lugares`, summary: free === 1 ? "1 lugar livre" : `${free} lugares livres` }
+        : { tone: "full", short: "Completo", summary: "turnos completos" };
+  }
+  const last = care.gatilCalendar.at(-1)?.startsAt;
+  const dayShifts = selected ? byDay.get(selected) ?? [] : [];
+  const title = selected ? capital(dayLong.format(new Date(`${selected}T12:00:00Z`))) : "";
+
   return (
     <section className="gn-stack gn-stack--m" aria-labelledby="gatil-inscrever">
-      <h2 id="gatil-inscrever">Turnos no gatil com lugar</h2>
-      {care.gatilShifts.length === 0 ? (
-        <p>Não há turnos com lugar no próximo mês. <a href="/ajudar/turnos">Ver todos os turnos</a></p>
+      <h2 id="gatil-inscrever">Calendário dos turnos no gatil</h2>
+      {care.gatilCalendar.length === 0 ? (
+        <p>Ainda não há turnos marcados no gatil para os próximos dois meses. <a href="/ajudar/turnos">Ver todos os turnos</a></p>
       ) : (
+        <>
+          <p className="small muted">Toque num dia para ver o turno, quem vai e inscrever-se.</p>
+          <MonthCalendar
+            label="Calendário dos turnos no gatil"
+            month={month}
+            onMonthChange={setMonth}
+            today={care.today}
+            days={days}
+            onSelectDay={(d) => { setSelected(d); modal.show(); }}
+            minMonth={care.today.slice(0, 7)}
+            maxMonth={last ? dayKey.format(new Date(last)).slice(0, 7) : undefined}
+            legend={[{ tone: "mine", label: "O seu turno" }, { tone: "open", label: "Com lugar" }, { tone: "full", label: "Completo" }]}
+          />
+        </>
+      )}
+      <Modal open={modal.open} onClose={modal.hide} title={title}>
         <ul className="gatil__lista">
-          {care.gatilShifts.map((s) => (
-            <li key={s.id} className="gatil__pedido">
-              <p><strong>{dayLong.format(new Date(s.startsAt))}</strong>, {hour.format(new Date(s.startsAt))} a {hour.format(new Date(s.endsAt))}</p>
-              <p className="small">{s.title}. {s.free === 1 ? "1 lugar livre" : `${s.free} lugares livres`}</p>
-              <div className="action-row">
-                <Button onClick={() => act(() => client.joinShift(s.id), "Está inscrito. Já pode ver os gatos e as doses desse turno.")}>Inscrever-me neste turno<span className="gn-sr-only">: {dayLong.format(new Date(s.startsAt))}</span></Button>
-              </div>
+          {dayShifts.map((s) => (
+            <li key={s.id} className={s.mine ? "gatil__pedido gatil__pedido--meu" : "gatil__pedido"}>
+              <p><strong>{hour.format(new Date(s.startsAt))} a {hour.format(new Date(s.endsAt))}</strong>, {s.title}</p>
+              <p className="small">{s.location}</p>
+              <p className="small">{s.team.length === 0 ? "Ainda ninguém inscrito." : `Vão: ${s.team.join(", ")}.`} {s.free === 0 ? "Completo." : s.free === 1 ? "1 lugar livre." : `${s.free} lugares livres.`}</p>
+              {s.notes ? <p className="small">{s.notes}</p> : null}
+              {s.mine ? (
+                <p className="gatil__ok">Está inscrito neste turno.</p>
+              ) : s.free > 0 ? (
+                <div className="action-row">
+                  <Button onClick={async () => { if (await act(() => client.joinShift(s.id), "Está inscrito. Já pode ver os gatos e as doses desse turno.")) modal.hide(); }}>Inscrever-me neste turno<span className="gn-sr-only">: {dayLong.format(new Date(s.startsAt))}, {hour.format(new Date(s.startsAt))}</span></Button>
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>
-      )}
+      </Modal>
     </section>
   );
 }

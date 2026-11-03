@@ -35,6 +35,10 @@ const uiText: Record<Lang, UiText> = {
     startAutoplay: "Play the slideshow",
     slideOf: (i, count) => `${i} of ${count}`,
     photoOf: (i, count) => `Photo ${i} of ${count}`,
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
+    thisMonth: "Back to this month",
+    today: "today",
   },
   es: {
     mainMenu: "Menú principal",
@@ -62,6 +66,10 @@ const uiText: Record<Lang, UiText> = {
     startAutoplay: "Pasar automáticamente",
     slideOf: (i, count) => `${i} de ${count}`,
     photoOf: (i, count) => `Foto ${i} de ${count}`,
+    previousMonth: "Mes anterior",
+    nextMonth: "Mes siguiente",
+    thisMonth: "Volver a este mes",
+    today: "hoy",
   },
   fr: {
     mainMenu: "Menu principal",
@@ -89,6 +97,10 @@ const uiText: Record<Lang, UiText> = {
     startAutoplay: "Défilement automatique",
     slideOf: (i, count) => `${i} sur ${count}`,
     photoOf: (i, count) => `Photo ${i} sur ${count}`,
+    previousMonth: "Mois précédent",
+    nextMonth: "Mois suivant",
+    thisMonth: "Revenir à ce mois-ci",
+    today: "aujourd’hui",
   },
 };
 

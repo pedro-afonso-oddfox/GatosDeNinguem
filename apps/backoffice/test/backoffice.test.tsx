@@ -73,10 +73,14 @@ describe("SEO", () => {
 });
 
 describe("Escalas", () => {
-  it("shows the week with free places, signs up a volunteer and marks presence", async () => {
+  it("shows the month with free places, opens a day, signs up a volunteer and marks presence", async () => {
     const user = userEvent.setup();
     const { container } = renderAt("/escalas");
-    const shift = await screen.findByRole("article", { name: /Levar a Pimenta à revisão/ });
+    const calendar = await screen.findByRole("group", { name: "Calendário dos turnos" });
+    expect(within(calendar).getByText("Novembro de 2026")).toBeInTheDocument();
+    await user.click(await within(calendar).findByRole("button", { name: /^quinta-feira, 5 de novembro: 1 turno, 1 vaga por preencher$/ }));
+    const day = screen.getByRole("dialog", { name: "Quinta-feira, 5 de novembro" });
+    const shift = within(day).getByRole("article", { name: /Levar a Pimenta à revisão/ });
     expect(within(shift).getByText("1 vaga")).toBeInTheDocument();
     await user.click(within(shift).getByRole("button", { name: "Inscrever voluntário" }));
     await user.type(within(shift).getByLabelText("Nome"), "Luís Costa");
@@ -100,7 +104,18 @@ describe("Escalas", () => {
     await user.type(screen.getByLabelText("A partir de"), "2026-11-02");
     await user.type(screen.getByLabelText(/^Até/), "2026-11-30");
     await user.click(screen.getByRole("button", { name: "Criar série de turnos" }));
-    expect(await screen.findAllByText("Limpeza de quarta")).not.toHaveLength(0);
+    await user.click(await screen.findByRole("button", { name: /^quarta-feira, 4 de novembro: 1 turno/ }));
+    expect(within(screen.getByRole("dialog", { name: "Quarta-feira, 4 de novembro" })).getByText("Limpeza de quarta")).toBeInTheDocument();
+  });
+
+  it("creates a shift on an empty day straight from the calendar", async () => {
+    const user = userEvent.setup();
+    renderAt("/escalas");
+    await user.click(await screen.findByRole("button", { name: /^terça-feira, 10 de novembro$/ }));
+    const day = screen.getByRole("dialog", { name: "Terça-feira, 10 de novembro" });
+    expect(within(day).getByText("Não há turnos neste dia.")).toBeInTheDocument();
+    await user.click(within(day).getByRole("button", { name: "Criar turno neste dia" }));
+    expect(screen.getByLabelText("Dia")).toHaveValue("2026-11-10");
   });
 
   it("flags godparents waiting for news", async () => {
@@ -216,6 +231,45 @@ describe("Promoção de eventos", () => {
     expect(api.editPromotion).toHaveBeenCalledWith("promo-post-2", expect.objectContaining({ imageUrl: expect.stringMatching(/\.jpg$/), scheduledFor: "2026-11-08T10:00:00.000Z" }));
     expect(await screen.findByText("Agendada")).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("creates a vet emergency that goes out on the social networks every few days, then marks it resolved", async () => {
+    const user = userEvent.setup();
+    const { api, container } = renderAt("/promocao?ver=pedidos");
+    await user.click(await screen.findByRole("button", { name: "Novo pedido de ajuda" }));
+    await user.type(screen.getByLabelText("Título"), "O Tobias precisa de uma cirurgia");
+    await user.type(screen.getByLabelText(/O que se passa/), "Partiu um dente e tem uma infeção: a cirurgia custa 380 €.");
+    await user.selectOptions(screen.getByLabelText("Gato (opcional)"), "Tobias");
+    expect(screen.getByLabelText("Donativos")).toBeChecked();
+    expect((screen.getByLabelText("Repetir de quantos em quantos dias") as HTMLInputElement).value).toBe("2");
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Criar pedido" }));
+    await waitFor(() => expect(api.createPost).toHaveBeenCalled());
+    const input = vi.mocked(api.createPost).mock.calls[0]![0];
+    expect(input).toMatchObject({ category: "urgente", cta: { href: "/ajudar/doar" }, appeal: { kind: "emergencia-veterinaria", catId: "cat-1", everyDays: 2, asks: ["donativos", "padrinhos", "familia-temporaria"] } });
+    // Starts today at the trigger's time (12:00 in Lisbon).
+    expect(input.appeal!.startsAt).toMatch(/T1[12]:00:00\.000Z$/);
+    expect(input.slug).toMatch(/^o-tobias-precisa-de-uma-cirurgia-\d{4}-\d{2}-\d{2}$/);
+
+    await user.click(await screen.findByRole("button", { name: /Marcar como resolvido.*O Tobias precisa de uma cirurgia/ }));
+    await waitFor(() => expect(api.updatePost).toHaveBeenCalledWith(expect.any(String), { appeal: expect.objectContaining({ resolvedAt: expect.any(String) }) }));
+    expect(await screen.findByText("Resolvido")).toBeInTheDocument();
+  });
+
+  it("changes when the cat of the day goes out", async () => {
+    const user = userEvent.setup();
+    const { api, container } = renderAt("/promocao?ver=gatilhos");
+    const hour = await screen.findByLabelText("Hora", { selector: "#gatilho-gato-do-dia-hora" });
+    await user.clear(hour);
+    await user.type(hour, "20:30");
+    await user.click(screen.getByLabelText("Ligado", { selector: "#gatilho-a-espera-on" }));
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Guardar gatilhos" }));
+    await waitFor(() => expect(api.saveSocialRules).toHaveBeenCalled());
+    const saved = vi.mocked(api.saveSocialRules).mock.calls[0]![0];
+    expect(saved["gato-do-dia"].hour).toBe("20:30");
+    expect(saved["a-espera"].on).toBe(true);
+    expect(await screen.findByText("Gatilhos guardados")).toBeInTheDocument();
   });
 
   it("asks for the day and place when a news post is an event", async () => {

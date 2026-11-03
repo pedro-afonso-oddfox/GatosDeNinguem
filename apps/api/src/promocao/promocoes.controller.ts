@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
-import { promotionEditSchema } from "@gn/domain";
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
+import { promotionEditSchema, socialRulesSchema } from "@gn/domain";
 import type { FastifyReply } from "fastify";
 import { AdminGuard } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
@@ -18,6 +18,13 @@ export class PromocoesController {
 
   @Get("canais")
   channels() { return this.promotions.channels(); }
+
+  /** The automatic publication triggers: when each starts, at what time, how often, on which channels. */
+  @Get("gatilhos")
+  rules() { return this.promotions.rules(); }
+
+  @Put("gatilhos")
+  saveRules(@Body() body: unknown) { return this.promotions.saveRules(parseBody(socialRulesSchema, body)); }
 
   /** For an external cron (the API sleeps on free hosting, so its own timer is not enough). */
   @Post("correr")

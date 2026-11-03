@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import {
-  channelProblem, checkIn, draftPromotion, editPromotion, expandWeeklyRule, promotionChannelLabel, promotionChannels, type Promotion, seedCats, seedFosterApplications, seedFosterPlacements, seedImpact, seedPages, seedPosts, seedRedirects, seedSeoSettings, seedShifts, seedSponsorLetters, seedSponsorships, signUp,
+  channelProblem, checkIn, defaultSocialRules, draftPromotion, editPromotion, expandWeeklyRule, promotionChannelLabel, promotionChannels, type Promotion, seedCats, seedFosterApplications, seedFosterPlacements, seedImpact, seedPages, seedPosts, seedRedirects, seedSeoSettings, seedShifts, seedSponsorLetters, seedSponsorships, signUp,
   type Shift, type SponsorLetter,
 } from "@gn/domain";
 import {
@@ -25,6 +25,8 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
   let promotions: Promotion[] = seedPosts.flatMap((p) => draftPromotion(p, { siteUrl: "https://gatosdeninguem.pt", now: new Date("2026-10-24T10:00:00.000Z"), id: `promo-${p.id}` }) ?? []);
   const view = (p: Promotion) => ({ ...p, problems: Object.fromEntries(p.channels.flatMap((c) => { const why = channelProblem(p, c); return why ? [[c, why]] : []; })) });
   const setPromotion = (pid: string, change: (p: Promotion) => Promotion) => { promotions = promotions.map((p) => (p.id === pid ? change(p) : p)); return view(promotions.find((p) => p.id === pid)!); };
+  let socialRules = structuredClone(defaultSocialRules);
+  let posts = structuredClone(seedPosts);
   let n = 0;
   const id = () => `novo-${++n}`;
   const anyCat = { ages: [], sexes: [], withKids: false, withCats: false, withDogs: false };
@@ -108,12 +110,14 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
     cats: async () => cats,
     createCat: async (input) => { const c = { ...input, id: id(), updatedAt: now.toISOString() }; cats = [...cats, c]; return c; },
     updateCat: async (cid, changes) => { cats = cats.map((c) => (c.id === cid ? { ...c, ...changes } : c)); return cats.find((c) => c.id === cid)!; },
-    posts: async () => seedPosts,
-    createPost: async (input) => ({ ...input, id: id(), updatedAt: now.toISOString() }),
-    updatePost: async (pid, changes) => ({ ...seedPosts.find((p) => p.id === pid)!, ...changes }),
+    posts: async () => posts,
+    createPost: vi.fn(async (input) => { const post = { ...input, id: id(), updatedAt: now.toISOString() }; posts = [post, ...posts]; return post; }),
+    updatePost: vi.fn(async (pid, changes) => { posts = posts.map((p) => (p.id === pid ? { ...p, ...changes } : p)); return posts.find((p) => p.id === pid)!; }),
     promotions: async () => promotions.map(view),
     promotionChannels: async () => promotionChannels.map((c) => ({ channel: c, label: promotionChannelLabel[c], ready: c !== "facebook-story", setup: c === "facebook-story" ? "O Facebook ainda não está ligado." : undefined })),
     editPromotion: vi.fn(async (pid, edit) => setPromotion(pid, (p) => editPromotion(p, edit, now))),
+    socialRules: async () => socialRules,
+    saveSocialRules: vi.fn(async (r) => { socialRules = structuredClone(r); return socialRules; }),
     promotionAction: vi.fn(async (pid, action) => setPromotion(pid, (p) => ({ ...p, status: action === "aprovar" ? "aprovada" : action === "cancelar" ? "cancelada" : action === "publicar" ? "publicada" : "rascunho" }))),
     pages: async () => pages,
     updatePage: async (pid, changes) => { pages = pages.map((p) => (p.id === pid ? { ...p, ...changes } : p)); return pages.find((p) => p.id === pid)!; },

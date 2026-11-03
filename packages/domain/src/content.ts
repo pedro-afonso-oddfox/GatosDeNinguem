@@ -129,6 +129,46 @@ export const postEventSchema = z.object({
 });
 export type PostEvent = z.infer<typeof postEventSchema>;
 
+/**
+ * A request for help made in the back office (Redes sociais › Pedidos de ajuda): a vet emergency, the shelter
+ * running short of something, or volunteers needed for cleaning. It is a news post on the site and is posted
+ * on the social networks from `startsAt`, again every `everyDays`, until `until` or until it is marked resolved.
+ */
+export const appealKindSchema = z.enum(["emergencia-veterinaria", "falta-recursos", "voluntarios-limpeza"]);
+export type AppealKind = z.infer<typeof appealKindSchema>;
+export const appealKindLabel: Record<AppealKind, string> = {
+  "emergencia-veterinaria": "Emergência veterinária",
+  "falta-recursos": "Falta de recursos no gatil",
+  "voluntarios-limpeza": "Voluntários para limpeza",
+};
+export const appealAskSchema = z.enum(["donativos", "padrinhos", "familia-temporaria", "voluntarios", "bens"]);
+export type AppealAsk = z.infer<typeof appealAskSchema>;
+export const appealAskLabel: Record<AppealAsk, string> = {
+  donativos: "Donativos",
+  padrinhos: "Padrinhos",
+  "familia-temporaria": "Famílias temporárias",
+  voluntarios: "Voluntários",
+  bens: "Ração, areia ou outros bens",
+};
+export const postAppealSchema = z.object({
+  kind: appealKindSchema,
+  asks: z.array(appealAskSchema).min(1, "Escolha pelo menos uma forma de ajudar."),
+  /** The cat it is about (vet emergencies). */
+  catId: z.string().optional(),
+  /** What is missing, e.g. "Areia e ração húmida para gatinhos". */
+  needs: z.string().max(300).optional(),
+  /** When volunteers are needed, e.g. "Sábado, 10h às 13h". */
+  when: z.string().max(120).optional(),
+  /** First publication on the social networks. */
+  startsAt: z.string().datetime(),
+  /** Repost every N days (0: only once). */
+  everyDays: z.number().int().min(0).max(30),
+  /** Last day it is posted. Without it, it keeps being posted until it is marked resolved. */
+  until: z.string().datetime().optional(),
+  resolvedAt: z.string().datetime().optional(),
+});
+export type PostAppeal = z.infer<typeof postAppealSchema>;
+
 /** Announcements feed (Notícias). One post can later be sent to every channel. */
 export const postSchema = z.object({
   id: z.string(),
@@ -143,6 +183,8 @@ export const postSchema = z.object({
   cta: z.object({ label: z.string(), href: z.string() }).optional(),
   /** Only for category "evento". */
   event: postEventSchema.optional(),
+  /** Only for help requests made in Redes sociais. */
+  appeal: postAppealSchema.optional(),
   seo: seoFieldsSchema.default({}),
   translations: translationsSchema({ title: z.string().max(120), summary: z.string().max(240), body: z.string(), ctaLabel: z.string() }),
   updatedAt: z.string().datetime(),

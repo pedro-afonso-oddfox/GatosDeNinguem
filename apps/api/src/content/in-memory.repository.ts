@@ -1,6 +1,7 @@
 import { seedAppointments, seedCareAlerts, seedCatCare, seedDoses, seedMedications, seedVisitNotes, type Appointment, type CareAlert, type CareNotificationPrefs, type CareTask, type CatCare, type Dose, type Medication, type VisitNote } from "@gn/domain";
 import { seedFosterApplications, seedFosterPlacements, seedShifts, seedSponsorLetters, seedSponsorships, type FosterPlacement, type Shift, type SponsorLetter, type Sponsorship, type StoredFosterApplication } from "@gn/domain";
 import type { CatAlertSent, CatAlertSubscriber } from "@gn/domain";
+import { promotionKey, withDefaultRules, type SocialRules } from "@gn/domain";
 import { seedCats, seedImpact, seedPages, seedPartners, seedPosts, seedRedirects, seedSeoSettings, type Cat, type Impact, type NewsletterSignup, type Page, type Partner, type Post, type Promotion, type Redirect, type SeoSettings } from "@gn/domain";
 import { seedItemDonations, seedProducts, seedShopOrders, seedShopSettings, seedShopSpending, type Product, type ShopOrder, type ShopSettings, type ShopSpending, type StoredItemDonation } from "@gn/domain";
 import type { ContentRepository, StoredAdoptionInterest, StoredPartnerApplication } from "./repository";
@@ -38,6 +39,7 @@ export class InMemoryContentRepository implements ContentRepository {
   private itemDonations = new Map<string, StoredItemDonation>(seedItemDonations.map((x) => [x.id, structuredClone(x)]));
   private shopSettings: ShopSettings = clone(seedShopSettings);
   private promotions = new Map<string, Promotion>();
+  private socialRules?: SocialRules;
   private catAlertSubscribers = new Map<string, CatAlertSubscriber>();
   private catAlertsSent = new Map<string, CatAlertSent>();
 
@@ -92,10 +94,17 @@ export class InMemoryContentRepository implements ContentRepository {
   async getCatAlertSent(catId: string) { const x = this.catAlertsSent.get(catId); return x && clone(x); }
   async saveCatAlertSent(a: CatAlertSent) { this.catAlertsSent.set(a.catId, clone(a)); }
 
-  async listPromotions() { return [...this.promotions.values()].sort((a, b) => a.eventStartsAt.localeCompare(b.eventStartsAt)).map(clone); }
+  async listPromotions() { return [...this.promotions.values()].sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor)).map(clone); }
   async getPromotion(id: string) { const x = this.promotions.get(id); return x && clone(x); }
-  async getPromotionByPost(postId: string) { const x = [...this.promotions.values()].find((p) => p.postId === postId); return x && clone(x); }
-  async savePromotion(p: Promotion) { this.promotions.set(p.id, clone(p)); return clone(p); }
+  async getPromotionBySource(key: string) { const x = [...this.promotions.values()].find((p) => promotionKey(p) === key); return x && clone(x); }
+  async savePromotion(p: Promotion) {
+    const clash = [...this.promotions.values()].find((x) => x.id !== p.id && promotionKey(x) === promotionKey(p));
+    if (clash) throw new Error(`Promotion for ${promotionKey(p)} already exists`);
+    this.promotions.set(p.id, clone(p));
+    return clone(p);
+  }
+  async getSocialRules() { return withDefaultRules(this.socialRules); }
+  async saveSocialRules(rules: SocialRules) { this.socialRules = clone(rules); return clone(rules); }
 
   async listShifts(range: { from?: string; to?: string } = {}) {
     return [...this.shifts.values()]
