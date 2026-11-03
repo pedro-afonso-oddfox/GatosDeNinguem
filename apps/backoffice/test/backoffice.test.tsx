@@ -356,3 +356,30 @@ describe("Idiomas", () => {
     expect(await screen.findByText("Traduzidos 3 textos.")).toBeInTheDocument();
   });
 });
+
+describe("Menu lateral", () => {
+  it("groups the sections, marks the current page and opens and closes on phones", async () => {
+    const user = userEvent.setup();
+    const { container } = renderAt("/escalas");
+    const nav = screen.getByRole("navigation", { name: "Menu da gestão" });
+    for (const group of ["Dia a dia", "Gatos e site", "Divulgação", "Loja e apoios"]) {
+      expect(within(nav).getByRole("list", { name: group })).toBeInTheDocument();
+    }
+    expect(within(within(nav).getByRole("list", { name: "Dia a dia" })).getByRole("link", { name: "Escalas" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Hoje" })).not.toHaveAttribute("aria-current");
+
+    const toggle = screen.getByRole("button", { name: "Menu" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+    expect(screen.getByRole("button", { name: "Fechar" })).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Menu" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    await user.click(within(nav).getByRole("link", { name: "Gatos" }));
+    expect(await screen.findByRole("button", { name: "Menu" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(nav).getByRole("link", { name: "Gatos" })).toHaveAttribute("aria-current", "page");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
