@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
-import { Button } from "@gn/ui";
+import { Button, photoSizes } from "@gn/ui";
+import { savingData } from "@/lib/poupanca";
 import { nextWalkIn, pickCat, STROLL_QUIET, type StrollState } from "@/lib/passeio";
 import { splitLang } from "@/lib/i18n/config";
 import { useI18n } from "@/lib/i18n/client";
@@ -118,6 +119,8 @@ export function StrollingCat({ cats, everySeconds }: { cats: NewCat[]; everySeco
   useEffect(() => {
     if (phase !== "away" || !cats.length) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Its pictures weigh about 350 KB: not for people saving data (unless asked for with ?gato=agora).
+    if (savingData() && !isPreview()) return;
     // ?gato=agora: the first one at once, then as usual
     const preview = isPreview() && !previewed.current;
     const state = readState();
@@ -192,11 +195,14 @@ export function StrollingCat({ cats, everySeconds }: { cats: NewCat[]; everySeco
   const action = ({ in: "walk", out: "walk", turn: "turn", bonk: "bonk", leaving: "leave", lie: "lie", purr: "purr", stand: "stand", rise: "lie" } as const)[phase];
   const { frames, seconds, loop } = sprites.actions[action];
   const lying = phase === "lie" || phase === "purr";
+  // The strip of frames slides behind a window one frame wide. Moving it (transform) is done by the graphics chip
+  // alone, so the phone does not redraw the cat 12 times a second while it purrs.
   const sprite = {
     backgroundImage: `url(${BASE}/gato/${action}.webp)`,
-    backgroundSize: `${frames * 100}% 100%`,
+    width: `${frames * 100}%`,
+    "--stroll-to": `${(-100 * (frames - 1)) / frames}%`,
     animation: `stroll-frames ${phase === "out" ? seconds / OUT_PACE : seconds}s steps(${frames}, jump-none) ${loop ? "infinite" : "1 both"}${phase === "rise" ? " reverse" : ""}`,
-  };
+  } as CSSProperties;
   const settled = phase === "bonk" || phase === "turn" || lying || phase === "stand";
   const open = (how: "hover" | "open") => {
     if (phase === "out" || phase === "leaving" || phase === "rise") return;
@@ -222,7 +228,7 @@ export function StrollingCat({ cats, everySeconds }: { cats: NewCat[]; everySeco
     >
       {card !== "closed" ? (
         <div className="stroll__card" id={cardId} role="dialog" aria-label={t({ pt: `${name}, para adoção`, en: `${name}, for adoption`, es: `${name}, en adopción`, fr: `${name}, à l’adoption` })}>
-          <img className="stroll__photo" src={cat.photo.url} alt={cat.photo.alt} />
+          <img className="stroll__photo" src={cat.photo.url} alt={cat.photo.alt} {...photoSizes(cat.photo.url, "20rem")} />
           <div className="stroll__info">
             <p className="stroll__name">{name}</p>
             <p className="stroll__meta">{ageLabel(lang, cat.ageYears)} · {sexLabel[lang][cat.sex]}</p>
@@ -244,7 +250,7 @@ export function StrollingCat({ cats, everySeconds }: { cats: NewCat[]; everySeco
         onPointerEnter={(e) => { if (e.pointerType === "mouse") open("hover"); }}
         onClick={() => (card === "open" ? close() : open("open"))}
       >
-        <span key={phase} className="stroll__sprite" style={sprite} />
+        <span className="stroll__sprite"><span key={phase} className="stroll__strip" style={sprite} /></span>
       </button>
     </div>
     </>

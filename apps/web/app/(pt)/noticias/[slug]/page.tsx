@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { breadcrumbJsonLd } from "@gn/seo";
-import { Badge, Button, Container, ShareBar } from "@gn/ui";
+import { Badge, Button, Container, ShareBar, photoSizes } from "@gn/ui";
 import { JsonLd } from "@/components/JsonLd";
 import { PageHero } from "@/components/PageHero";
 import { getPost, getSeoSettings, listPosts } from "@/lib/content";
@@ -70,7 +70,7 @@ export default async function PostPage({ params }: Props) {
       </PageHero>
       <Container>
         <div className="article">
-          {post.photo ? <img src={post.photo.url} alt={post.photo.alt} /> : null}
+          {post.photo ? <img src={post.photo.url} alt={post.photo.alt} {...photoSizes(post.photo.url, "(min-width: 48rem) 45rem, 100vw")} /> : null}
           {post.event ? (
             <dl className="event-facts">
               <div><dt>{t({ pt: "Quando", en: "When", es: "Cuándo", fr: "Quand" })}</dt><dd><time dateTime={post.event.startsAt}>{eventWhen(lang, post.event)}</time></dd></div>

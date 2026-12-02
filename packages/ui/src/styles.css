@@ -277,7 +277,9 @@ a:hover { text-decoration-thickness: 2.5px; }
   .gn-header--tabbar .gn-nav { display: none; }
   .gn-tabbar {
     display: block; position: fixed; z-index: 40; inset: auto 0 0 0;
-    background: rgb(255 255 255 / 0.94); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
+    /* Plain (nearly opaque) white, no frosted-glass blur: blurring what scrolls underneath costs battery on every
+       frame of every scroll, and at this opacity it barely showed. */
+    background: rgb(255 255 255 / 0.97);
     border-top: 1px solid var(--gn-line); padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   }
   .gn-tabbar__list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); max-width: 40rem; margin: 0 auto; padding: 0; gap: 0; }

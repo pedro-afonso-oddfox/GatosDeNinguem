@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { savingData } from "@/lib/poupanca";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -57,6 +58,9 @@ export function ClientNavigation() {
     }
 
     function onIntent(e: Event) {
+      // On a phone, a finger landing on a link is often the start of a scroll, not a tap: when the visitor saves
+      // data, pages load on the tap itself instead of beforehand.
+      if (savingData()) return;
       const a = anchor(e);
       const path = a && internalPath(a);
       if (path) router.prefetch(path.split("#")[0]!);

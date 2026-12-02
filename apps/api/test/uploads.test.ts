@@ -43,6 +43,33 @@ describe("photo uploads", () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it("serves lighter WebP copies for phones, made once and kept", async () => {
+    const sharp = (await import("sharp")).default;
+    const big = await sharp({ create: { width: 1600, height: 1200, channels: 3, background: { r: 200, g: 120, b: 40 } } })
+      .composite([{ input: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"><circle cx="800" cy="600" r="500" fill="#123"/></svg>') }])
+      .jpeg({ quality: 85 }).toBuffer();
+    const res = await app.inject({ method: "POST", url: "/uploads", headers: auth, payload: { type: "image/jpeg", data: big.toString("base64") } });
+    const path = (res.json() as { url: string }).url.replace("https://api.example.pt", "");
+    const small = await app.inject({ url: `${path}?w=480` });
+    expect(small.statusCode).toBe(200);
+    expect(small.headers["content-type"]).toBe("image/webp");
+    expect((await sharp(small.rawPayload).metadata()).width).toBe(480);
+    expect(small.rawPayload.length).toBeLessThan(big.length);
+    // the second time it comes from the kept copy, byte for byte the same
+    expect((await app.inject({ url: `${path}?w=480` })).rawPayload.equals(small.rawPayload)).toBe(true);
+  });
+
+  it("only makes the agreed sizes", async () => {
+    const res = await app.inject({ method: "POST", url: "/uploads", headers: auth, payload: { type: "image/png", data: PNG } });
+    const path = (res.json() as { url: string }).url.replace("https://api.example.pt", "");
+    expect((await app.inject({ url: `${path}?w=123` })).statusCode).toBe(404);
+    expect((await app.inject({ url: `${path}?w=abc` })).statusCode).toBe(404);
+    // a photo already smaller than asked is sent as it is
+    const tiny = await app.inject({ url: `${path}?w=480` });
+    expect(tiny.statusCode).toBe(200);
+    expect(tiny.headers["content-type"]).toBe("image/png");
+  });
+
   it("never serves files outside the uploads folder", async () => {
     expect((await app.inject({ url: "/uploads/..%2Fpackage.json" })).statusCode).toBe(404);
   });
