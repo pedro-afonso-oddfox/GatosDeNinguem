@@ -51,6 +51,14 @@ export type ApiOptions = {
   photoStore?: PhotoStore;
   /** Public address of this API, used in uploaded photo URLs (default: from the request). */
   publicUrl?: string;
+  /** Shared with the public site: proves its x-gn-client-ip header, so limits count each visitor and not the site. */
+  internalSecret?: string;
+  /** Header the host's proxy sets to the visitor's address (Render: true-client-ip). Default: the connection's address. */
+  clientIpHeader?: string;
+  /** Limits on sign-in codes, forms and wrong passwords per visitor. On unless false. */
+  rateLimits?: boolean;
+  /** Largest photo upload body, in bytes (default from the uploads controller). */
+  uploadBodyLimit?: number;
 };
 
 /** What a channel receives to publish. Photo and links are absolute addresses. */

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { securityHeaders } from "./lib/security-headers";
 
 /** STATIC_EXPORT=1 builds the demo for GitHub Pages: plain files, demo content, no server. */
 const staticExport = process.env.STATIC_EXPORT === "1";
@@ -22,11 +23,7 @@ const config: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-        ],
+        headers: securityHeaders({ production: process.env.NODE_ENV === "production" }),
       },
     ];
   },

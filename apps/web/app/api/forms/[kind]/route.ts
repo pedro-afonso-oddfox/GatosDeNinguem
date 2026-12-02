@@ -1,3 +1,4 @@
+import { crossSiteRequest, forbiddenCrossSite, visitorHeaders } from "@/lib/api-proxy";
 import { adoptionInterestSchema, contactMessageSchema, fosterApplicationSchema, itemDonationSchema, newsletterSignupSchema, partnerApplicationSchema, sponsorshipRequestSchema } from "@gn/domain";
 
 /**
@@ -17,6 +18,7 @@ const forms = {
 export async function POST(request: Request, { params }: { params: Promise<{ kind: string }> }) {
   const form = forms[(await params).kind as keyof typeof forms];
   if (!form) return Response.json({ message: "Formulário desconhecido." }, { status: 404 });
+  if (crossSiteRequest(request)) return forbiddenCrossSite();
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (body?.website_url) return Response.json({ ok: true }, { status: 201 });
@@ -29,7 +31,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ kin
   }
   const api = process.env.API_URL;
   if (!api) return Response.json({ ok: true, demo: true }, { status: 201 });
-  const res = await fetch(`${api}${form.path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(parsed.data) });
+  let res: Response;
+  try {
+    res = await fetch(`${api}${form.path}`, { method: "POST", headers: { ...visitorHeaders(request), "content-type": "application/json" }, body: JSON.stringify(parsed.data) });
+  } catch {
+    return Response.json({ message: "Não foi possível enviar agora. Tente daqui a pouco." }, { status: 502 });
+  }
+  if (res.status === 429) return Response.json({ message: "Fez muitos pedidos seguidos. Espere um pouco e tente outra vez." }, { status: 429 });
   if (!res.ok) return Response.json({ message: "Não foi possível enviar agora. Tente daqui a pouco." }, { status: 502 });
   // Sponsoring with automatic debit: the next step is the provider's secure page.
   const answer = (await res.json().catch(() => ({}))) as { checkoutUrl?: unknown };

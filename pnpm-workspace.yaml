@@ -8,3 +8,9 @@ onlyBuiltDependencies:
   - esbuild
   - "@swc/core"
   - sharp
+# Security fixes for packages that other packages bring in (pnpm audit). Remove once the parents ship them.
+overrides:
+  "@nestjs/platform-fastify>fastify": 5.12.8
+  postcss: ^8.5.34
+  ws: ^8.23.1
+  effect: ^3.22.6

@@ -1,3 +1,4 @@
+import { crossSiteRequest, forbiddenCrossSite, visitorHeaders } from "@/lib/api-proxy";
 import { catAlertPushSignupSchema, catAlertSignupSchema, pushSubscriptionSchema } from "@gn/domain";
 
 /**
@@ -27,6 +28,7 @@ async function forward(request: Request, { params }: { params: Promise<{ path?: 
     }
   }
 
+  if (crossSiteRequest(request)) return forbiddenCrossSite();
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (body?.website_url) return Response.json({ ok: true }, { status: 201 });
   const parsed = route.schema!.safeParse(body ?? {});
@@ -35,7 +37,8 @@ async function forward(request: Request, { params }: { params: Promise<{ path?: 
   }
   if (!api) return Response.json({ ok: true, demo: true }, { status: 201 });
   try {
-    const res = await fetch(`${api}/alertas${path ? `/${path}` : ""}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(parsed.data) });
+    const res = await fetch(`${api}/alertas${path ? `/${path}` : ""}`, { method: "POST", headers: { ...visitorHeaders(request), "content-type": "application/json" }, body: JSON.stringify(parsed.data) });
+    if (res.status === 429) return Response.json({ message: "Fez muitos pedidos seguidos. Espere um pouco e tente outra vez." }, { status: 429 });
     if (!res.ok) return Response.json({ message: "Não foi possível enviar agora. Tente daqui a pouco." }, { status: 502 });
     return Response.json(await res.json().catch(() => ({ ok: true })), { status: res.status });
   } catch {

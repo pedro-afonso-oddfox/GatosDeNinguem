@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { crossSiteRequest, forbiddenCrossSite, visitorHeaders } from "@/lib/api-proxy";
 
 /**
  * Same-origin bridge to the API's /conta endpoints. The session token never reaches
@@ -17,6 +18,7 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   const path = (await params).path.join("/");
   const api = process.env.API_URL;
   if (!api || !(allowed.has(path) || allowedPattern.test(path))) return Response.json({ message: "Não encontrado." }, { status: 404 });
+  if (crossSiteRequest(request)) return forbiddenCrossSite();
 
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
@@ -25,7 +27,7 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   try {
     res = await fetch(`${api}/conta/${path}`, {
       method: request.method,
-      headers: { ...(body ? { "content-type": "application/json" } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { ...visitorHeaders(request), ...(body ? { "content-type": "application/json" } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: body || undefined,
       cache: "no-store",
     });
@@ -41,7 +43,7 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (res.status === 401 && token) forget();
   if (path === "entrar" && res.ok && typeof data.token === "string") {
-    jar.set(COOKIE, data.token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: MAX_AGE });
+    jar.set(COOKIE, data.token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: MAX_AGE, priority: "high" });
     const { token: _secret, ...rest } = data;
     return Response.json(rest, { status: res.status });
   }

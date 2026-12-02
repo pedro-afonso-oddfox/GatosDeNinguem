@@ -14,7 +14,7 @@
     "e2e": "pnpm --filter @gn/web e2e"
   },
   "devDependencies": {
-    "turbo": "2.5.8",
+    "turbo": "2.11.13",
     "typescript": "5.8.3",
     "@types/node": "22.20.5"
   }
