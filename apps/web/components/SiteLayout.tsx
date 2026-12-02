@@ -19,8 +19,11 @@ import { i18nFor } from "@/lib/i18n/t";
 import "@/app/globals.css";
 
 // Inter: a clean, modern sans-serif made for screens, very legible at reading sizes. Inter Tight for headings.
-const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
-const interTight = Inter_Tight({ subsets: ["latin", "latin-ext"], variable: "--font-inter-tight", display: "swap" });
+// Only the Latin files are preloaded: they hold every letter of Portuguese, English, Spanish and French. The other
+// alphabets (latin-ext, Cyrillic, ...) stay available and download only on a page that uses one of their letters,
+// which saves about 90 KB on every first visit.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const interTight = Inter_Tight({ subsets: ["latin"], variable: "--font-inter-tight", display: "swap" });
 
 /** The cats up for adoption, newest first, for the "new cat" pop-up and the strolling cat. */
 async function adoptableCats(lang: Lang): Promise<NewCat[]> {

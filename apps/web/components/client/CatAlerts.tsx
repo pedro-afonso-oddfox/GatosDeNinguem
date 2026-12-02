@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
 import { alertAgeGroups, unseenNewCats, noAlertFilters, type AlertAgeGroup, type CatAlertFilters } from "@gn/domain";
-import { Button, Checkbox, Modal, Notice, TextField } from "@gn/ui";
+import { Button, Checkbox, Modal, Notice, TextField, photoSizes } from "@gn/ui";
 import { markCatSeen, pushSetup, seenCats, signUpForAlerts, subscribeThisDevice } from "@/lib/alertas";
 import { splitLang } from "@/lib/i18n/config";
 import { useI18n } from "@/lib/i18n/client";
@@ -234,7 +234,7 @@ export function NewCatPrompt({ cats }: { cats: NewCat[] }) {
       {view === "cat" ? (
         <article className="new-cat">
           <div className="new-cat__media">
-            <img className="new-cat__photo" src={cat.photo.url} alt={cat.photo.alt} />
+            <img className="new-cat__photo" src={cat.photo.url} alt={cat.photo.alt} {...photoSizes(cat.photo.url, "(min-width: 40rem) 28rem, 100vw")} />
             <span className="new-cat__badge">{isNew}</span>
           </div>
           <div className="new-cat__body">

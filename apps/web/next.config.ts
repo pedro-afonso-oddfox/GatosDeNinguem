@@ -28,6 +28,16 @@ const config: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // Photos, the strolling cat's pictures and logos rarely change: phones keep them for a week instead of asking
+      // again on every visit (and use the copy they have while checking for a new one for a day after that).
+      {
+        source: "/:dir(fotos|gato|equipa|demo|loja)/:file([a-z0-9-]+\\.(?:webp|svg|png|jpg|json))",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+      },
+      {
+        source: "/:file(logo[a-z-]*\\.svg|icon[0-9-]*\\.(?:svg|png)|apple-touch-icon\\.png|partilha\\.png)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
     ];
   },
 };

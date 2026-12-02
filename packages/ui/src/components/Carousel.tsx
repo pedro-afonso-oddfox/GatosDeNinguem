@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useUiText } from "./UiText";
+import { photoSizes, SIZES_FULL } from "../photoSizes";
 
 export interface CarouselSlide { src: string; alt: string; caption?: string }
 
@@ -29,7 +30,16 @@ export function Carousel({ slides, label, autoplay = false, intervalSeconds = 6,
   const text = useUiText();
   const [playing, setPlaying] = useState(false);
   const [held, setHeld] = useState(false); // pointer over it or keyboard focus inside: never move under someone's hand
+  /** Photos that may download: the one on show and, once people reach for the carousel, its neighbours. Saves the
+   * data of photos nobody swipes to (phones never move on by themselves). Once loaded, a photo stays. */
+  const [wanted, setWanted] = useState<ReadonlySet<number>>(() => new Set([0]));
   const count = slides.length;
+  const want = useCallback((...at: number[]) => {
+    setWanted((had) => {
+      const next = at.map((i) => (i + count) % count).filter((i) => !had.has(i));
+      return next.length ? new Set([...had, ...next]) : had;
+    });
+  }, [count]);
 
   useEffect(() => { setPlaying(autoplay && count > 1 && !reducedMotion() && (!hero || wideScreen())); }, [autoplay, count, hero]);
 
@@ -37,9 +47,13 @@ export function Carousel({ slides, label, autoplay = false, intervalSeconds = 6,
     const el = track.current;
     if (!el || !count) return;
     const i = (to + count) % count;
+    want(i);
     el.scrollTo?.({ left: i * el.clientWidth, behavior: reducedMotion() ? "auto" : "smooth" });
     setIndex(i);
-  }, [count]);
+  }, [count, want]);
+
+  // Moving on by itself: the next photo is fetched while this one shows.
+  useEffect(() => { if (playing) want(index, index + 1); }, [playing, index, want]);
 
   useEffect(() => {
     if (!playing || held) return;
@@ -49,8 +63,13 @@ export function Carousel({ slides, label, autoplay = false, intervalSeconds = 6,
 
   function onScroll() {
     const el = track.current;
-    if (el && el.clientWidth) setIndex(Math.round(el.scrollLeft / el.clientWidth));
+    if (!el || !el.clientWidth) return;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    setIndex(i);
+    want(i, i + 1);
   }
+  /** Someone touches, points at or tabs into the carousel: get the photos either side ready. */
+  const reach = () => want(index - 1, index, index + 1);
 
   if (!count) return null;
   return (
@@ -58,16 +77,20 @@ export function Carousel({ slides, label, autoplay = false, intervalSeconds = 6,
       className={hero ? "gn-carousel gn-carousel--hero" : "gn-carousel"}
       aria-roledescription={text.carousel}
       aria-label={label}
-      onPointerEnter={() => setHeld(true)}
+      onPointerEnter={() => { setHeld(true); reach(); }}
+      onPointerDown={reach}
+      onTouchStart={reach}
       onPointerLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
+      onFocus={() => { setHeld(true); reach(); }}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHeld(false); }}
     >
       {/* Focusable so the photos can be scrolled with the arrow keys. */}
       <ul ref={track} className="gn-carousel__track" onScroll={onScroll} tabIndex={0} aria-label={text.photos}>
         {slides.map((s, i) => (
           <li key={`${s.src}-${i}`} className={i === index ? "gn-carousel__slide is-active" : "gn-carousel__slide"} aria-roledescription={text.slide} aria-label={text.slideOf(i + 1, count)} aria-hidden={i !== index ? true : undefined}>
-            <img src={s.src} alt={s.alt} loading={i === 0 ? "eager" : "lazy"} fetchPriority={hero && i === 0 ? "high" : undefined} />
+            {wanted.has(i)
+              ? <img src={s.src} alt={s.alt} loading={i === 0 ? "eager" : "lazy"} fetchPriority={hero && i === 0 ? "high" : undefined} {...photoSizes(s.src, SIZES_FULL)} />
+              : <noscript><img src={s.src} alt={s.alt} loading="lazy" /></noscript>}
             {s.caption ? <p className="gn-carousel__caption">{s.caption}</p> : null}
           </li>
         ))}

@@ -22,6 +22,7 @@ import {
   MonthCalendar,
   addMonths,
   monthCells,
+  photoSrcSet,
 } from "./index";
 
 describe("Button", () => {
@@ -304,6 +305,24 @@ describe("Carousel", () => {
     expect(screen.getByText("3 / 3")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Fotografia 3 de 3" })).toHaveAttribute("aria-current", "true");
     expect(screen.getByRole("button", { name: "Fotografia 1 de 3" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("downloads only the photo on show until someone reaches for the others", async () => {
+    const { container } = render(<Carousel slides={slides} label="Fotografias do gatil" hero />);
+    const shown = () => [...container.querySelectorAll("li img")].map((i) => i.getAttribute("src"));
+    expect(shown()).toEqual(["/a.jpg"]);
+    // a finger or the mouse on the photos: the ones either side get ready
+    container.querySelector("section")!.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await vi.waitFor(() => expect(shown()).toEqual(["/a.jpg", "/b.jpg", "/c.jpg"]));
+  });
+
+  it("offers lighter copies of photos uploaded in the back office", () => {
+    const up = "https://api.gatosdeninguem.pt/uploads/0b9f6f4e-0000-4000-8000-000000000000.jpg";
+    const { container } = render(<Carousel slides={[{ src: up, alt: "Sala" }]} label="Fotografias do gatil" />);
+    const img = container.querySelector("img")!;
+    expect(img.getAttribute("srcset")).toBe(`${up}?w=480 480w, ${up}?w=960 960w, ${up}?w=1600 1600w`);
+    expect(img.getAttribute("sizes")).toBe("100vw");
+    expect(photoSrcSet("/fotos/gato.webp")).toBeUndefined();
   });
 
   it("offers a pause button when it plays by itself", async () => {

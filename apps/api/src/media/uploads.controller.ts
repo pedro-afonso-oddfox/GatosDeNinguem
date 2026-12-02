@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, Post, Req, Res, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { AdminGuard } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
 import { diskPhotoStore, type PhotoStore } from "./photo-store";
+import { isPhotoWidth, readSized } from "./photo-sizes";
 
 /** Photos arrive already resized by the back office, so a few megabytes is plenty. */
 export const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
@@ -33,13 +34,17 @@ export class UploadsController {
     return storeUpload(this.store, body, this.options.publicUrl ?? `${req.protocol}://${req.headers.host}`);
   }
 
+  /** The photo, or with `?w=480|960|1600` a lighter WebP copy of it that wide (see photo-sizes.ts). */
   @Get(":name")
-  async serve(@Param("name") name: string, @Res() res: FastifyReply) {
+  async serve(@Param("name") name: string, @Query("w") w: string | undefined, @Res() res: FastifyReply) {
     const match = /^[0-9a-f-]{36}\.(jpg|png|webp)$/.exec(name);
     if (!match) throw new NotFoundException();
-    const file = await this.store.read(name);
+    const width = w === undefined ? undefined : Number(w);
+    if (width !== undefined && !isPhotoWidth(width)) throw new NotFoundException();
+    const file = width ? await readSized(this.store, name, width) : await this.store.read(name);
     if (!file) throw new NotFoundException();
-    return res.header("content-type", contentTypes[match[1]!]!).header("cache-control", "public, max-age=31536000, immutable").send(file);
+    const type = width && isWebp(file) ? "image/webp" : contentTypes[match[1]!]!;
+    return res.header("content-type", type).header("cache-control", "public, max-age=31536000, immutable").send(file);
   }
 }
 
@@ -61,6 +66,8 @@ export async function storeUpload(store: PhotoStore, body: unknown, base: string
 
 /** Only photos stored here may be attached to a comment. */
 export const uploadedPhotoPattern = /\/uploads\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
+
+const isWebp = (b: Buffer) => b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP";
 
 /** Checks the first bytes, so a renamed text file is not stored as a photo. */
 function looksLike(type: keyof typeof types, b: Buffer) {

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { debitStatusLabel, debitStatusTone, sponsorEmailUpdatesLabel, sponsorEmailUpdatesSchema, type SponsorEmailUpdates, type SponsorView } from "@gn/domain";
-import { Badge, Button, ChoiceList, Notice } from "@gn/ui";
+import { Badge, Button, ChoiceList, Notice, photoSizes } from "@gn/ui";
 import { padrinhosClient, type Afilhados as AfilhadosData } from "@/lib/padrinhos";
 import { SignIn } from "./SignIn";
 
@@ -113,7 +113,7 @@ function Afilhado({ s, debitAvailable, act }: { s: SponsorView; debitAvailable: 
   return (
     <article className="afilhado gn-stack gn-stack--m" aria-labelledby={`afilhado-${s.id}`}>
       <header className="afilhado__topo">
-        {cat.photo ? <img src={cat.photo.url} alt={cat.photo.alt} width={120} height={90} /> : null}
+        {cat.photo ? <img src={cat.photo.url} alt={cat.photo.alt} width={120} height={90} {...photoSizes(cat.photo.url, "120px")} /> : null}
         <div className="gn-stack gn-stack--s">
           <h2 id={`afilhado-${s.id}`}>{cat.name}</h2>
           {cat.whereNow && s.state !== "terminado" ? <p>Onde está agora: <span className="loc">{cat.whereNow}</span></p> : null}

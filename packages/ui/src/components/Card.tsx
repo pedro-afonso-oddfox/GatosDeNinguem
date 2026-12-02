@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { photoSizes, SIZES_CARD } from "../photoSizes";
 
 export type CardProps = {
   title: ReactNode;
@@ -6,7 +7,8 @@ export type CardProps = {
   titleAs?: "h2" | "h3" | "h4";
   href?: string;
   eyebrow?: ReactNode;
-  media?: { src: string; alt: string };
+  /** `sizes`: how wide the photo shows, when not a usual card (see photoSizes.ts). */
+  media?: { src: string; alt: string; sizes?: string };
   /** A small control laid over the top corner of the photo, e.g. a save button. */
   mediaAction?: ReactNode;
   /** One short line under the title, e.g. key facts joined with " · ". */
@@ -20,7 +22,7 @@ export type CardProps = {
 
 /** Generic content card. Knows nothing about cats, people or products. */
 export function Card({ title, titleAs: H = "h3", href, eyebrow, media, mediaAction, subtitle, className, meta, badges, actions, children }: CardProps) {
-  const img = media ? <img className="gn-card__media" src={media.src} alt={media.alt} loading="lazy" /> : null;
+  const img = media ? <img className="gn-card__media" src={media.src} alt={media.alt} loading="lazy" decoding="async" {...photoSizes(media.src, media.sizes ?? SIZES_CARD)} /> : null;
   return (
     <article className={className ? `gn-card ${className}` : "gn-card"}>
       {img && mediaAction ? <div className="gn-card__media-wrap">{img}<div className="gn-card__media-action">{mediaAction}</div></div> : img}

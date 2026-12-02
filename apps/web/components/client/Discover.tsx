@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
 import { rankCats, type AdopterProfile, type MatchableCat } from "@gn/domain";
-import { Button, ChoiceList, NextStep, StepWizard } from "@gn/ui";
+import { Button, ChoiceList, NextStep, StepWizard, photoSizes } from "@gn/ui";
 import { useI18n } from "@/lib/i18n/client";
 import { ageLabel, matchWords, sexLabel } from "@/lib/i18n/labels";
 import type { I18n } from "@/lib/i18n/t";
@@ -117,7 +117,7 @@ export function Discover({ cats }: { cats: MatchableCat[] }) {
       }}
     >
       <p className="small muted" aria-live="polite">{t({ pt: `Gato ${index + 1} de ${ranked.length}`, en: `Cat ${index + 1} of ${ranked.length}`, es: `Gato ${index + 1} de ${ranked.length}`, fr: `Chat ${index + 1} sur ${ranked.length}` })}</p>
-      <img className="cat-profile__photo" src={photo.url} alt={photo.alt} width={800} height={600} />
+      <img className="cat-profile__photo" src={photo.url} alt={photo.alt} width={800} height={600} {...photoSizes(photo.url, "(min-width: 64rem) 40rem, 100vw")} />
       <div className="action-row">
         <h2 id="descobrir-nome">{cat.name}</h2>
         <span className={match.level === "super-match" ? "match-pill match-pill--super" : "match-pill"}>

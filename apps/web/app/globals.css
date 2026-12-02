@@ -619,9 +619,11 @@ main:has(> .gn-section--soft:last-child) + .site-footer { margin-top: 0; }
 @media (max-width: 63.99rem) { .stroll-rug { height: 3.1rem; bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px) + 0.1rem); } }
 .stroll__cat { pointer-events: auto; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 1rem; }
 /* One strip of frames per action (public/gato), played with steps(); out to the right it is the walk, mirrored. */
-.stroll__sprite { display: block; width: 100%; aspect-ratio: 228 / 161; background-repeat: no-repeat; background-position: 0 0; filter: drop-shadow(0 0 1.5px rgb(255 255 255 / 0.95)); }
+.stroll__sprite { display: block; width: 100%; aspect-ratio: 228 / 161; overflow: hidden; }
 .stroll--out .stroll__sprite { transform: scaleX(-1); }
-@keyframes stroll-frames { from { background-position-x: 0%; } to { background-position-x: 100%; } }
+/* The whole strip of frames, moved one frame at a time (StrollingCat.tsx): a transform, so no repaint per frame. */
+.stroll__strip { display: block; height: 100%; background-repeat: no-repeat; background-size: 100% 100%; will-change: transform; filter: drop-shadow(0 0 1.5px rgb(255 255 255 / 0.95)); }
+@keyframes stroll-frames { from { transform: translateX(0); } to { transform: translateX(var(--stroll-to)); } }
 .stroll__cat:focus-visible { outline: 3px solid var(--gn-accent-strong, #f2b200); outline-offset: 2px; }
 .stroll__bubble {
   position: absolute; bottom: calc(100% - 1.25rem); right: 40%; margin: 0; padding: 0.35rem 0.75rem; white-space: nowrap;

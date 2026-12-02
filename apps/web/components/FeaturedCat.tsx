@@ -1,5 +1,5 @@
 import { isSenior } from "@gn/domain";
-import { Badge, Button, Container } from "@gn/ui";
+import { Badge, Button, Container, photoSizes } from "@gn/ui";
 import type { PublicCat } from "@/lib/content";
 import { localizeCat } from "@/lib/i18n/content";
 import { ageLabel, catWords, sexLabel } from "@/lib/i18n/labels";
@@ -16,7 +16,7 @@ export function FeaturedCat({ cat: original }: { cat: PublicCat }) {
     <section className="gn-section gn-section--soft featured" aria-labelledby="gato-da-semana">
       <Container>
         <div className="featured__grid">
-          <img className="featured__photo" src={photo.url} alt={photo.alt} width={400} height={300} />
+          <img className="featured__photo" src={photo.url} alt={photo.alt} width={400} height={300} loading="lazy" {...photoSizes(photo.url, "(min-width: 64rem) 30rem, 100vw")} />
           <div className="featured__body">
             <p className="featured__eyebrow">{eyebrow}</p>
             <h2 id="gato-da-semana" className="featured__name">

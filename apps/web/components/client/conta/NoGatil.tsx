@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { whileVisible } from "@/lib/poupanca";
 import {
   careAlertKindLabel,
   careAlertKindSchema,
@@ -16,7 +17,7 @@ import {
   type NotificationGroup,
   type VolunteerCare,
 } from "@gn/domain";
-import { Badge, Button, Checkbox, Modal, MonthCalendar, Notice, TextArea, useModalHistory, type CalendarDay } from "@gn/ui";
+import { Badge, Button, Checkbox, Modal, MonthCalendar, Notice, TextArea, useModalHistory, type CalendarDay, photoSizes } from "@gn/ui";
 import { CUIDADOS_EVENT, cuidadosClient, tryAsDemoVolunteer, type DoseRef } from "@/lib/cuidados";
 import { CommentWindow, NoteCard, TeamComments, useCommentWindow } from "./ComentarGato";
 
@@ -48,8 +49,8 @@ export function NoGatil() {
   }, [client]);
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => void load(), 60_000);
-    return () => window.clearInterval(timer);
+    // Every minute while the page is on screen; nothing while the phone is locked or another tab is open.
+    return whileVisible(() => void load(), 60_000);
   }, [load]);
 
   const act: Act = async (run, done) => {
@@ -245,7 +246,7 @@ function CatGuideCard({ guide, onComment, nested }: { guide: CatGuide; onComment
   return (
     <article className={nested ? "gatil__gato-cartao gatil__gato-cartao--dentro" : "gatil__gato-cartao"} aria-labelledby={`${id}-nome`}>
       <header className="gatil__gato-topo">
-        {guide.cat.photo ? <img src={guide.cat.photo.url} alt={guide.cat.photo.alt} width={64} height={64} /> : null}
+        {guide.cat.photo ? <img src={guide.cat.photo.url} alt={guide.cat.photo.alt} width={64} height={64} {...photoSizes(guide.cat.photo.url, "64px")} /> : null}
         <div>
           <Heading id={`${id}-nome`}>{guide.cat.name}</Heading>
           <Where location={guide.location} />

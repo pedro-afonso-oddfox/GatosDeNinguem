@@ -1,4 +1,4 @@
-import { Button, Grid, Notice, Section } from "@gn/ui";
+import { Button, Grid, Notice, Section, photoSizes } from "@gn/ui";
 import { catFilterTags } from "@gn/domain";
 import { AdoptionSteps } from "@/components/AdoptionSteps";
 import { CatCard } from "@/components/CatCard";
@@ -38,7 +38,7 @@ export default async function AdoptPage({ params }: LangProps) {
         {happy.length > 0 ? (
           <a className="happy-link" href={l("/finais-felizes")}>
             <span className="happy-link__faces" aria-hidden="true">
-              {happy.slice(0, 3).map(({ cat, happyEnding }) => { const p = happyEnding?.photo ?? cat.photos[0]!; return <img key={cat.id} src={p.url} alt="" width={40} height={40} />; })}
+              {happy.slice(0, 3).map(({ cat, happyEnding }) => { const p = happyEnding?.photo ?? cat.photos[0]!; return <img key={cat.id} src={p.url} alt="" width={40} height={40} {...photoSizes(p.url, "40px")} />; })}
             </span>
             <span>{t({
               pt: <><strong>{happy.length} {happy.length === 1 ? "gato já encontrou" : "gatos já encontraram"} família.</strong> Ver os finais felizes</>,

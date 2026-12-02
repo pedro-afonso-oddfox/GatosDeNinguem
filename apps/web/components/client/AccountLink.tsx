@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { whileVisible } from "@/lib/poupanca";
 import { firstName } from "@gn/domain";
 import { IconPaw } from "@gn/ui";
 import { readSignedIn, SIGNED_IN_EVENT } from "@/lib/conta";
@@ -21,10 +22,11 @@ export function AccountLink() {
     sync();
     const events = [SIGNED_IN_EVENT, CUIDADOS_EVENT, "storage"];
     events.forEach((e) => window.addEventListener(e, sync));
-    const timer = window.setInterval(sync, 120_000);
+    // Every two minutes while the page is on screen; nothing while it is in the background.
+    const stop = whileVisible(sync, 120_000);
     return () => {
       events.forEach((e) => window.removeEventListener(e, sync));
-      window.clearInterval(timer);
+      stop();
     };
   }, []);
   const news = unread === 1 ? ", 1 notificação nova do gatil" : unread > 1 ? `, ${unread} notificações novas do gatil` : "";

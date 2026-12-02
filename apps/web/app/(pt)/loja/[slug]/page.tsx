@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { stockOf } from "@gn/domain";
-import { Breadcrumbs, Container, Notice, ShareBar } from "@gn/ui";
+import { Breadcrumbs, Container, Notice, ShareBar, photoSizes } from "@gn/ui";
 import { JsonLd } from "@/components/JsonLd";
 import { ShopVisit } from "@/components/loja/ShopVisit";
 import { getProduct, getSeoSettings, getShopSummary, listProducts } from "@/lib/content";
@@ -45,9 +45,9 @@ export default async function ProductPage({ params }: Props) {
       </div>
       <div className="cat-profile product">
         <div className="gn-stack gn-stack--s">
-          <img className="cat-profile__photo" src={photo.url} alt={photo.alt} width={800} height={600} />
+          <img className="cat-profile__photo" src={photo.url} alt={photo.alt} width={800} height={600} {...photoSizes(photo.url, "(min-width: 64rem) 40rem, 100vw")} />
           {product.photos.length > 1 ? (
-            <div className="product__more">{product.photos.slice(1).map((p) => <img key={p.url} src={p.url} alt={p.alt} width={200} height={150} loading="lazy" />)}</div>
+            <div className="product__more">{product.photos.slice(1).map((p) => <img key={p.url} src={p.url} alt={p.alt} width={200} height={150} loading="lazy" {...photoSizes(p.url, "200px")} />)}</div>
           ) : null}
         </div>
         <div className="gn-stack gn-stack--m">
