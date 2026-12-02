@@ -48,6 +48,12 @@ services:
         sync: false
       - key: REVALIDATE_SECRET
         generateValue: true
+      # Lets the site tell the API who each visitor is, so limits on codes and forms count per person.
+      - key: INTERNAL_API_SECRET
+        generateValue: true
+      # Render puts the visitor's real address in this header.
+      - key: CLIENT_IP_HEADER
+        value: true-client-ip
       - key: CORS_ORIGINS
         value: https://gestao.gatosdeninguem.pt,https://gatosdeninguem-gestao.onrender.com
       - key: WEB_REVALIDATE_URL
@@ -127,6 +133,13 @@ services:
           type: web
           name: gatosdeninguem-api
           envVarKey: REVALIDATE_SECRET
+      - key: INTERNAL_API_SECRET
+        fromService:
+          type: web
+          name: gatosdeninguem-api
+          envVarKey: INTERNAL_API_SECRET
+      - key: CLIENT_IP_HEADER
+        value: true-client-ip
       # The real site: search engines may index it.
       - key: ALLOW_INDEXING
         value: "true"
@@ -148,6 +161,28 @@ services:
       - path: /*
         name: X-Robots-Tag
         value: noindex, nofollow
+      # The back office holds the password in the browser, so it may only run its own code and talk to the API.
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.gatosdeninguem.pt https://gatosdeninguem-api.onrender.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=63072000; includeSubDomains
+      - path: /*
+        name: Permissions-Policy
+        value: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+      - path: /*
+        name: Cross-Origin-Opener-Policy
+        value: same-origin
     envVars:
       - key: NODE_VERSION
         value: "22"

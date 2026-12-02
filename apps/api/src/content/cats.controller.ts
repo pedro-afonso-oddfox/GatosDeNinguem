@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { catInputSchema, catStatusSchema, catTranslationSpec, publicHappyEnding, seoFieldsSchema, type Cat } from "@gn/domain";
 import { randomUUID } from "node:crypto";
 import { CatAlertService } from "../alertas/cat-alert.service";
@@ -37,7 +37,9 @@ export class CatsController {
 
   @Get()
   async list(@Query("status") status?: string) {
-    const filter = status ? catStatusSchema.parse(status) : undefined;
+    const parsed = status ? catStatusSchema.safeParse(status) : undefined;
+    if (parsed && !parsed.success) throw new BadRequestException("Estado desconhecido.");
+    const filter = parsed?.data;
     const cats = await this.repo.listCats();
     return cats.filter((c) => !filter || c.status === filter).map(toPublic);
   }

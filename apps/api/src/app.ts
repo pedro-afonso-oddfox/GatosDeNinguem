@@ -6,6 +6,7 @@ import { AlertasController, AlertasGestaoController } from "./alertas/alertas.co
 import { CatAlertService } from "./alertas/cat-alert.service";
 import { AdminGuard } from "./common/admin.guard";
 import { featuresOf } from "./common/feature.guard";
+import { DEFAULT_BODY_LIMIT, installSecurity } from "./common/security";
 import { API_OPTIONS, type ApiOptions } from "./common/options";
 import { AdoptionsController } from "./content/adoptions.controller";
 import { CatsController } from "./content/cats.controller";
@@ -68,7 +69,10 @@ class AppModule {
 }
 
 export async function createApp(options: ApiOptions): Promise<NestFastifyApplication> {
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule.register(options), new FastifyAdapter({ bodyLimit: Math.ceil(MAX_UPLOAD_BYTES * 1.4) }), {
+  const adapter = new FastifyAdapter({ bodyLimit: DEFAULT_BODY_LIMIT });
+  // Before Nest adds its routes, so the photo uploads get their bigger limit.
+  installSecurity(adapter.getInstance(), { uploadBodyLimit: Math.ceil(MAX_UPLOAD_BYTES * 1.4), ...options });
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule.register(options), adapter, {
     // The payment provider signs the exact bytes it sends.
     rawBody: true,
     logger: options.logger ?? ["log", "error", "warn"],

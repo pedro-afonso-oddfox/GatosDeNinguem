@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { maskContact } from "./common/security";
 import { DEFAULT_CONTACT_RECIPIENTS } from "./content/contact.controller";
 import { InMemoryContentRepository } from "./content/in-memory.repository";
 import type { ContentRepository } from "./content/repository";
@@ -54,7 +55,9 @@ async function sendLoginCode(to: Contact, code: string) {
     if (!res.ok) console.error("Could not send the sign-in email", res.status, await res.text().catch(() => ""));
     return;
   }
-  console.warn(`[sign-in code] ${to.kind} ${to.value}: ${code} (no ${to.kind === "email" ? "email" : "SMS"} provider configured)`);
+  // Demo only: the log is the only way to read the code. With real people's data, the address is masked.
+  const who = process.env.DATABASE_URL ? maskContact(to) : to.value;
+  console.warn(`[sign-in code] ${to.kind} ${who}: ${code} (no ${to.kind === "email" ? "email" : "SMS"} provider configured)`);
 }
 
 /**
@@ -193,6 +196,18 @@ function translator() {
   return key ? deeplTranslator(key) : undefined;
 }
 
+/**
+ * Which websites may call the API from the browser (the back office). With real data and no list, none may:
+ * a missing setting must not open the API to every site.
+ */
+function corsOrigins() {
+  const list = process.env.CORS_ORIGINS?.split(",").map((s) => s.trim()).filter(Boolean);
+  if (list?.length) return list;
+  if (!process.env.DATABASE_URL) return undefined;
+  console.warn("CORS_ORIGINS not set: the back office cannot reach the API from a browser.");
+  return [];
+}
+
 const adminToken = process.env.ADMIN_TOKEN;
 if (!adminToken || adminToken.length < 16) throw new Error("Set ADMIN_TOKEN (16+ characters) before starting the API.");
 
@@ -211,7 +226,10 @@ const options = {
   notifyVolunteers,
   sendSponsorEmail,
   sponsorDebit: sponsorDebit(),
-  corsOrigins: process.env.CORS_ORIGINS?.split(",").map((s) => s.trim()),
+  corsOrigins: corsOrigins(),
+  internalSecret: process.env.INTERNAL_API_SECRET || undefined,
+  // Render puts the visitor's real address in True-Client-IP.
+  clientIpHeader: process.env.CLIENT_IP_HEADER || undefined,
   uploadDir: process.env.UPLOAD_DIR,
   // Render sets RENDER_EXTERNAL_URL to the service's public https address.
   publicUrl: process.env.PUBLIC_API_URL ?? process.env.RENDER_EXTERNAL_URL,
