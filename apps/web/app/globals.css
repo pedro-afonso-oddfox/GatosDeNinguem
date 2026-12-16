@@ -650,3 +650,4 @@ main:has(> .gn-section--soft:last-child) + .site-footer { margin-top: 0; }
 @media print { .stroll, .stroll-rug { display: none; } }
 
 .contact-aside { border-top: 1px solid var(--gn-line); padding-top: var(--gn-space-m); }
+.site-footer__credit a { display: inline-flex; align-items: center; gap: 6px; }
