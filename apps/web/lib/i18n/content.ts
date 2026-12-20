@@ -10,7 +10,7 @@ import type { Lang } from "./config";
 
 type Localized<T> = T & { ptOnly?: boolean };
 
-export function localizeCat<T extends Pick<PublicCat, "summary" | "story" | "traits" | "specialNeeds" | "translations"> & { happyEnding?: PublicCat["happyEnding"] }>(cat: T, lang: Lang): Localized<T> {
+export function localizeCat<T extends Pick<PublicCat, "summary" | "story" | "traits" | "energyNote" | "specialNeeds" | "translations"> & { happyEnding?: PublicCat["happyEnding"] }>(cat: T, lang: Lang): Localized<T> {
   if (lang === "pt") return cat;
   const t = cat.translations?.[lang];
   if (!t) return { ...cat, ptOnly: true };
@@ -19,6 +19,7 @@ export function localizeCat<T extends Pick<PublicCat, "summary" | "story" | "tra
     summary: t.summary ?? cat.summary,
     story: t.story ?? cat.story,
     traits: t.traits ?? cat.traits,
+    energyNote: cat.energyNote ? t.energyNote ?? cat.energyNote : undefined,
     specialNeeds: cat.specialNeeds ? t.specialNeeds ?? cat.specialNeeds : undefined,
     happyEnding: cat.happyEnding ? { ...cat.happyEnding, text: t.happyEndingText ?? cat.happyEnding.text } : cat.happyEnding,
     ptOnly: !t.story,

@@ -22,6 +22,7 @@ export const catTranslationSpec: TranslationSpec<Cat> = {
   summary: (c) => c.summary,
   story: (c) => c.story,
   traits: (c) => c.traits,
+  energyNote: (c) => (c.energy === "outro" ? c.energyNote : undefined),
   specialNeeds: (c) => c.specialNeeds,
   happyEndingText: (c) => c.happyEnding?.text,
 };

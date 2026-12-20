@@ -98,7 +98,8 @@ export function matchCat(cat: MatchableCat, home: AdopterProfile, w: MatchWords 
     if (cat.energy === home.energyPreference) {
       score += 15;
       reasons.push(home.energyPreference === "calmo" ? w.calm(cat.name) : w.active(cat.name));
-    } else if (cat.energy !== "equilibrado") {
+    } else if (cat.energy === "calmo" || cat.energy === "ativo") {
+      // A balanced cat suits both; a special temperament ("outro") is explained on the cat's page instead.
       score -= 15;
     }
   }

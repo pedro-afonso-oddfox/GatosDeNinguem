@@ -193,6 +193,22 @@ describe("Gatos", () => {
     await user.click(screen.getByRole("button", { name: "Guardar gato" }));
     expect(await screen.findByText("Adicione pelo menos uma fotografia.")).toBeInTheDocument();
   });
+
+  it("lets the team write a special temperament with «Outro»", async () => {
+    const user = userEvent.setup();
+    const { api, container } = renderAt("/gatos");
+    await user.click(await screen.findByRole("button", { name: "Editar Carvão" }));
+    expect(screen.queryByLabelText("Outro feitio")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Outro (escrever)" }));
+    await user.click(screen.getByRole("button", { name: "Guardar gato" }));
+    expect(await screen.findByText(/Descreva o feitio em «Outro feitio»/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Outro feitio"), "Desconfiado, só se aproxima de quem conhece");
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Guardar gato" }));
+    await screen.findByRole("button", { name: "Adicionar gato" });
+    const carvao = (await api.cats()).find((c) => c.name === "Carvão")!;
+    expect(carvao).toMatchObject({ energy: "outro", energyNote: "Desconfiado, só se aproxima de quem conhece" });
+  });
 });
 
 describe("Finais felizes", () => {

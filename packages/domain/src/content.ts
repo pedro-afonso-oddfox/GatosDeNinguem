@@ -50,7 +50,10 @@ export const catSchema = z.object({
   summary: z.string().max(200),
   story: z.string(),
   traits: z.array(z.string()).default([]),
-  energy: z.enum(["calmo", "equilibrado", "ativo"]).default("equilibrado"),
+  /** "outro" is for special cases the three usual answers don't describe: the team writes it in energyNote. */
+  energy: z.enum(["calmo", "equilibrado", "ativo", "outro"]).default("equilibrado"),
+  /** The cat's temperament in the team's own words, when energy is "outro" (e.g. "Desconfiado, só com quem conhece"). */
+  energyNote: z.string().max(120).optional(),
   goodWithKids: z.boolean().optional(),
   goodWithCats: z.boolean().optional(),
   goodWithDogs: z.boolean().optional(),
@@ -76,7 +79,7 @@ export const catSchema = z.object({
     })
     .optional(),
   seo: seoFieldsSchema.default({}),
-  translations: translationsSchema({ summary: z.string().max(200), story: z.string(), traits: z.array(z.string()), specialNeeds: z.string(), happyEndingText: z.string() }),
+  translations: translationsSchema({ summary: z.string().max(200), story: z.string(), traits: z.array(z.string()), energyNote: z.string(), specialNeeds: z.string(), happyEndingText: z.string() }),
   updatedAt: z.string().datetime(),
 });
 export type Cat = z.infer<typeof catSchema>;
