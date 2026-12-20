@@ -11,6 +11,7 @@ import { PromotionService } from "./promocao/promotion.service";
 import { InstagramService } from "./instagram/instagram.service";
 import { demoInstagramSource, instagramGraphSource } from "./instagram/source";
 import { deeplTranslator } from "./traducao/translator";
+import { claudeChatReader } from "./whatsapp/chat-reader";
 import { formatFeatures, lisbonNow, lisbonToUtc, parseFeatures, type Account, type CareAlert, type Contact, type PushSubscriptionJson } from "@gn/domain";
 import type { OutgoingEmail, PushNotification } from "./common/options";
 
@@ -209,6 +210,12 @@ function translator() {
   return key ? deeplTranslator(key) : undefined;
 }
 
+/** Reading the team's WhatsApp messages with AI in Importar do WhatsApp (see docs/whatsapp-ia.md). */
+function chatReader() {
+  const key = process.env.ANTHROPIC_API_KEY?.trim();
+  return key ? claudeChatReader(key, { model: process.env.ANTHROPIC_MODEL?.trim() || undefined }) : undefined;
+}
+
 /**
  * Which websites may call the API from the browser (the back office). With real data and no list, none may:
  * a missing setting must not open the API to every site.
@@ -255,6 +262,7 @@ const options = {
   ...(await pushSender()),
   unsubscribeSecret: process.env.UNSUBSCRIBE_SECRET,
   translator: translator(),
+  chatReader: chatReader(),
 };
 const app = await createApp(options);
 // Approved promotions go out when their day comes. On hosts that sleep, an external cron also calls POST /promocoes/correr.

@@ -99,21 +99,25 @@ export function AppealsPanel() {
   );
 }
 
-function AppealForm({ post, onDone }: { post?: AppealPost; onDone: () => void }) {
+/** What is already known about a new help request, e.g. from a WhatsApp message. */
+export type AppealDraft = { kind?: AppealKind; title?: string; summary?: string; body?: string; catId?: string; needs?: string; when?: string };
+
+/** A help request's form: a new one (optionally started from a draft) or one to change. */
+export function AppealForm({ post, draft, onDone, onSaved }: { post?: AppealPost; draft?: AppealDraft; onDone: () => void; onSaved?: () => void | Promise<void> }) {
   const api = useApi();
   const qc = useQueryClient();
   const rules = useQuery({ queryKey: ["social-rules"], queryFn: () => api.socialRules() });
   const cats = useQuery({ queryKey: ["cats"], queryFn: () => api.cats() });
   const a = post?.appeal;
   const today = lisbonDate(new Date().toISOString());
-  const [kind, setKind] = useState<AppealKind>(a?.kind ?? "emergencia-veterinaria");
-  const [title, setTitle] = useState(post?.title ?? "");
-  const [summary, setSummary] = useState(post?.summary ?? "");
-  const [body, setBody] = useState(post?.body ?? "");
-  const [catId, setCatId] = useState(a?.catId ?? "");
-  const [needs, setNeeds] = useState(a?.needs ?? "");
-  const [when, setWhen] = useState(a?.when ?? "");
-  const [chosen, setChosen] = useState<AppealAsk[]>(a?.asks ?? defaultAppealAsks["emergencia-veterinaria"]);
+  const [kind, setKind] = useState<AppealKind>(a?.kind ?? draft?.kind ?? "emergencia-veterinaria");
+  const [title, setTitle] = useState(post?.title ?? draft?.title ?? "");
+  const [summary, setSummary] = useState(post?.summary ?? draft?.summary ?? "");
+  const [body, setBody] = useState(post?.body ?? draft?.body ?? "");
+  const [catId, setCatId] = useState(a?.catId ?? draft?.catId ?? "");
+  const [needs, setNeeds] = useState(a?.needs ?? draft?.needs ?? "");
+  const [when, setWhen] = useState(a?.when ?? draft?.when ?? "");
+  const [chosen, setChosen] = useState<AppealAsk[]>(a?.asks ?? defaultAppealAsks[draft?.kind ?? "emergencia-veterinaria"]);
   const [photo, setPhoto] = useState<AdjustedPhoto | undefined>(post?.photo ? { url: post.photo.url, focus: post.photo.focus, original: post.photo.original, crop: post.photo.crop } : undefined);
   const [day, setDay] = useState(a ? lisbonDate(a.startsAt) : today);
   const [time, setTime] = useState(a ? timeLabel(a.startsAt) : "");
@@ -156,6 +160,7 @@ function AppealForm({ post, onDone }: { post?: AppealPost; onDone: () => void })
     },
     onSuccess: async () => {
       await Promise.all([qc.invalidateQueries({ queryKey: ["posts"] }), qc.invalidateQueries({ queryKey: ["promotions"] })]);
+      await onSaved?.();
       onDone();
     },
   });

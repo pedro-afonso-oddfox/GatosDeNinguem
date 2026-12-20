@@ -17,6 +17,7 @@ const processors = [
   { name: "Resend", where: "EUA", what: "envia os emails: códigos de entrada, newsletter, novidades dos afilhados e as mensagens do formulário de contacto." },
   { name: "Google (Gmail)", where: "UE e EUA", what: "caixa de correio da associação, onde chegam e são respondidas as mensagens do formulário de contacto." },
   { name: "Stripe", where: "Irlanda e EUA", what: "recebe o IBAN e trata o mandato e os débitos diretos do apadrinhamento." },
+  { name: "Anthropic (Claude)", where: "EUA", what: "lê as mensagens novas do grupo de WhatsApp dos voluntários quando a equipa as importa para a gestão do gatil, sem os nomes de quem escreve nem telefones ou emails, para propor registos que um responsável confirma. Não usa as mensagens para treinar a sua IA." },
 ];
 
 export default async function PrivacyPage() {

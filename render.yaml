@@ -68,6 +68,9 @@ services:
       # Optional: translates cats, news and pages into English, Spanish and French when saved (docs/traducao-automatica.md).
       - key: DEEPL_API_KEY
         sync: false
+      # Optional: Importar do WhatsApp reads new messages with AI (Claude) and proposes records (docs/whatsapp-ia.md).
+      - key: ANTHROPIC_API_KEY
+        sync: false
       - key: LOGIN_EMAIL_FROM
         sync: false
       # "Contactos" form (the site shows no email address). Defaults: gatosninguem@gmail.com, copy to gatosdeninguemvc@gmail.com.

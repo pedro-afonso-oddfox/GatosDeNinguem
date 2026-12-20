@@ -13,6 +13,7 @@
     "db:seed": "tsx src/seed-db.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.23.0",
     "@gn/domain": "workspace:*",
     "@gn/seo": "workspace:*",
     "@nestjs/common": "11.2.7",
