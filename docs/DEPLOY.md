@@ -18,12 +18,12 @@ The domain and the association's email stay at Hostinger. Only the website recor
 1. Sign in to https://dashboard.render.com with GitHub and allow Render to see the `GatosDeNinguem` repository. Add the association's card under **Billing**.
 2. **New → Blueprint**, pick the repository, branch `main`. Render reads `render.yaml`.
 3. Render asks for the values it cannot make up. Type them in Render's form, never in a chat or in the repository:
-   - `ADMIN_TOKEN`: the back office password, at least 16 characters.
+   - `ADMIN_TOKEN`: the emergency key of the management app, at least 16 characters. Only gestores keep it; everyone else signs in with their own code (step 6).
    - `RESEND_API_KEY` and `LOGIN_EMAIL_FROM`: sign-in codes, newsletter and alerts by email (step 4). Can be left empty at first: codes then only show in the API's **Logs**.
    - `META_…`, `TIKTOK_…`, `STRIPE_…`, `VAPID_…`: optional, see [promocao-eventos.md](promocao-eventos.md) and [debito-direto.md](debito-direto.md). With real values they publish and charge for real.
 4. **Apply**. The first deploy takes about 10 minutes. The database starts with the pages, SEO settings and shop settings, but no example cats, people, shifts or orders.
 5. Check each service's `.onrender.com` address on its page. If one differs from the ones in `render.yaml` (Render adds a suffix when a name is taken), change them there and merge.
-6. In the back office (`https://gatosdeninguem-gestao.onrender.com` until the domain points here): add the real cats and photos, check the numbers on **Sobre nós**, the shop's IBAN and the pages.
+6. In the back office (`https://gatosdeninguem-gestao.onrender.com` until the domain points here): enter with the emergency key, open **Equipa › Pessoas com acesso** and add yourself and the other gestores, then each volunteer (email or mobile). From then on everyone signs in with a 6-digit code. Add the real cats and photos, check the numbers on **Sobre nós**, the shop's IBAN and the pages.
 
 ## 2. Point the domain (Hostinger hPanel → Domínios → gatosdeninguem.pt → DNS)
 

@@ -129,3 +129,12 @@ body.bo-menu-open { overflow: hidden; }
 .rule--off { opacity: 0.75; }
 .rule__fields { display: grid; gap: 0.5rem 1rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); align-items: end; }
 .rule__channels { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+
+/* A link-looking button, for secondary ways in. */
+.bo-link { background: none; border: 0; padding: 0.4rem 0; font: inherit; color: var(--gn-ink); text-decoration: underline; text-underline-offset: 0.22em; cursor: pointer; min-height: 44px; }
+
+/* Pessoas com acesso */
+.equipa { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gn-space-s); }
+.equipa__pessoa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--gn-space-s); padding: var(--gn-space-m); background: var(--gn-surface); border: 1px solid var(--gn-line); border-radius: var(--gn-radius); }
+.equipa__pessoa p { margin: 0; }
+.bo-card { padding: var(--gn-space-m); background: var(--gn-surface); border: 1px solid var(--gn-line); border-radius: var(--gn-radius); }

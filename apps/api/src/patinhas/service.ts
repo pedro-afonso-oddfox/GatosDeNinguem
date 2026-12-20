@@ -46,7 +46,7 @@ const monthRange = (now: Date) => {
 export class PatinhasService {
   constructor(private readonly options: ApiOptions, readonly repo: PatinhasRepository) {}
   private get content() { return this.options.repository; }
-  private now() { return this.options.now?.() ?? new Date(); }
+  now() { return this.options.now?.() ?? new Date(); }
   get features() { return featuresOf(this.options); }
 
   // ----- signing in -----

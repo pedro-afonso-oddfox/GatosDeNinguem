@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { postEventSchema, postInputSchema, postTranslationSpec, seoFieldsSchema, sortNewestFirst, type Post as NewsPost } from "@gn/domain";
 import { randomUUID } from "node:crypto";
-import { AdminGuard } from "../common/admin.guard";
+import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
 import { PromotionService } from "../promocao/promotion.service";
@@ -31,6 +31,7 @@ export class PostsController {
   }
 
   @Post()
+  @Voluntarios()
   @HttpCode(201)
   @UseGuards(AdminGuard)
   async create(@Body() body: unknown) {
@@ -44,6 +45,7 @@ export class PostsController {
   }
 
   @Patch(":id")
+  @Voluntarios()
   @UseGuards(AdminGuard)
   async update(@Param("id") id: string, @Body() body: unknown) {
     const current = await this.repo.getPost(id);
@@ -71,6 +73,7 @@ export class PostsController {
   }
 
   @Delete(":id")
+  @Voluntarios()
   @HttpCode(204)
   @UseGuards(AdminGuard)
   async remove(@Param("id") id: string) {

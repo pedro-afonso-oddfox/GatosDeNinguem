@@ -43,7 +43,8 @@ services:
       # (docs/funcionalidades.md). Keep the same value on the site below.
       - key: FEATURES
         value: nenhuma
-      # Back office password (16+ characters). Render asks for it when the Blueprint is created.
+      # Emergency key for the management app (16+ characters), for gestores only: each person normally signs in
+      # with their own code (Gestão › Pessoas com acesso). Render asks for it when the Blueprint is created.
       - key: ADMIN_TOKEN
         sync: false
       - key: REVALIDATE_SECRET

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { debitStatusLabel, debitStatusTone, fosterApplicationStatusLabel, fosterCanHostLabel, fosterHowLongLabel, freeSpots, shiftTypeLabel, type ShiftType } from "@gn/domain";
 import { AnimatedLogo, Badge, Button, Checkbox, ChoiceList, Modal, MonthCalendar, Notice, TextArea, TextField, addMonths, useModalHistory, type CalendarDay } from "@gn/ui";
 import { errorMessage, useApi } from "../lib/api";
-import { AuthorField, useAuthor } from "../lib/equipa";
+import { AuthorField, useAuthor, useTeam } from "../lib/equipa";
 import { preparePhoto } from "../lib/photos";
 import { dayLabel, lisbonDate, lisbonToUtc, timeLabel } from "../lib/dates";
 import type { Shift, Sponsorship, StoredFosterApplication } from "../lib/types";
@@ -13,6 +13,8 @@ type Tab = "calendario" | "novo" | "familias" | "padrinhos";
 export function EscalasPage({ today = new Date() }: { today?: Date }) {
   const [tab, setTab] = useState<Tab>("calendario");
   const [newDate, setNewDate] = useState("");
+  // Foster families and godparents are people's personal data: gestores only.
+  const { isGestor } = useTeam();
   return (
     <div className="gn-stack gn-stack--m">
       <h1>Escalas</h1>
@@ -24,7 +26,7 @@ export function EscalasPage({ today = new Date() }: { today?: Date }) {
             ["familias", "Famílias temporárias"],
             ["padrinhos", "Padrinhos"],
           ] as const
-        ).map(([key, label]) => (
+        ).filter(([key]) => isGestor || key === "calendario" || key === "novo").map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className="tabs__tab" onClick={() => { setNewDate(""); setTab(key); }}>{label}</button>
         ))}
       </div>

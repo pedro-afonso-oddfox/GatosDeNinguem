@@ -17,8 +17,8 @@ const post = (re: RegExp) => (method: string, path: string) => method === "POST"
 
 /** Public endpoints that send emails or store what strangers write. */
 export const RATE_RULES: Rule[] = [
-  { name: "codigo", limit: 10, windowMs: 15 * 60_000, matches: post(/^\/conta\/codigo$/) },
-  { name: "entrar", limit: 20, windowMs: 15 * 60_000, matches: post(/^\/conta\/entrar$/) },
+  { name: "codigo", limit: 10, windowMs: 15 * 60_000, matches: post(/^\/(conta|equipa)\/codigo$/) },
+  { name: "entrar", limit: 20, windowMs: 15 * 60_000, matches: post(/^\/(conta|equipa)\/entrar$/) },
   {
     name: "formularios",
     limit: 20,

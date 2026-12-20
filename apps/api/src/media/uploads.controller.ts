@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { AdminGuard } from "../common/admin.guard";
+import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
 import { diskPhotoStore, type PhotoStore } from "./photo-store";
@@ -29,6 +29,7 @@ export class UploadsController {
   }
 
   @Post()
+  @Voluntarios()
   @UseGuards(AdminGuard)
   async upload(@Body() body: unknown, @Req() req: FastifyRequest) {
     return storeUpload(this.store, body, this.options.publicUrl ?? `${req.protocol}://${req.headers.host}`);

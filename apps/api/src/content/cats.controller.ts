@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundE
 import { catInputSchema, catStatusSchema, catTranslationSpec, publicHappyEnding, seoFieldsSchema, type Cat } from "@gn/domain";
 import { randomUUID } from "node:crypto";
 import { CatAlertService } from "../alertas/cat-alert.service";
-import { AdminGuard } from "../common/admin.guard";
+import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
 import { PromotionService } from "../promocao/promotion.service";
@@ -59,6 +59,7 @@ export class CatsController {
   }
 
   @Post()
+  @Voluntarios()
   @HttpCode(201)
   @UseGuards(AdminGuard)
   async create(@Body() body: unknown) {
@@ -73,6 +74,7 @@ export class CatsController {
   }
 
   @Patch(":id")
+  @Voluntarios()
   @UseGuards(AdminGuard)
   async update(@Param("id") id: string, @Body() body: unknown) {
     const current = await this.repo.getCat(id);

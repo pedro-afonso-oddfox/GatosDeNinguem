@@ -20,7 +20,7 @@ import {
 } from "@gn/domain";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { AdminGuard } from "../common/admin.guard";
+import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
 import { TranslationService } from "../traducao/translation.service";
@@ -86,12 +86,14 @@ export class LojaController {
   // ----- back office -----
 
   @Get("gestao/artigos")
+  @Voluntarios()
   @UseGuards(AdminGuard)
   allProducts() {
     return this.repo.listProducts();
   }
 
   @Post("gestao/artigos")
+  @Voluntarios()
   @HttpCode(201)
   @UseGuards(AdminGuard)
   async createProduct(@Body() body: unknown) {
@@ -104,6 +106,7 @@ export class LojaController {
   }
 
   @Patch("gestao/artigos/:id")
+  @Voluntarios()
   @UseGuards(AdminGuard)
   async updateProduct(@Param("id") id: string, @Body() body: unknown) {
     const current = await this.repo.getProduct(id);

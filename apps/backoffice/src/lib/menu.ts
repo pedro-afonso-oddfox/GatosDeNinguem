@@ -1,6 +1,7 @@
 import type { FeatureFlags } from "@gn/domain";
 
-export type MenuItem = { href: string; label: string; feature?: keyof FeatureFlags };
+/** `voluntarios`: volunteers see it too. Without it, only gestores (personal data, settings, the team). */
+export type MenuItem = { href: string; label: string; feature?: keyof FeatureFlags; voluntarios?: true };
 export type MenuGroup = { label: string; items: MenuItem[] };
 
 /**
@@ -11,25 +12,25 @@ export const menu: MenuGroup[] = [
   {
     label: "Dia a dia",
     items: [
-      { href: "/", label: "Hoje" },
-      { href: "/cuidados", label: "Cuidados" },
-      { href: "/escalas", label: "Escalas" },
+      { href: "/", label: "Hoje", voluntarios: true },
+      { href: "/cuidados", label: "Cuidados", voluntarios: true },
+      { href: "/escalas", label: "Escalas", voluntarios: true },
       { href: "/pedidos", label: "Pedidos" },
     ],
   },
   {
     label: "Gatos e site",
     items: [
-      { href: "/gatos", label: "Gatos" },
+      { href: "/gatos", label: "Gatos", voluntarios: true },
       { href: "/fotos", label: "Fotos do gatil" },
-      { href: "/noticias", label: "Notícias" },
+      { href: "/noticias", label: "Notícias", voluntarios: true },
       { href: "/avisos", label: "Avisos" },
     ],
   },
   {
     label: "Divulgação",
     items: [
-      { href: "/promocao", label: "Redes sociais" },
+      { href: "/promocao", label: "Redes sociais", voluntarios: true },
       { href: "/seo", label: "SEO" },
       { href: "/idiomas", label: "Idiomas" },
     ],
@@ -37,10 +38,14 @@ export const menu: MenuGroup[] = [
   {
     label: "Loja e apoios",
     items: [
-      { href: "/loja", label: "Loja" },
+      { href: "/loja", label: "Loja", voluntarios: true },
       { href: "/patinhas", label: "Patinhas", feature: "patinhas" },
       { href: "/numeros", label: "Números" },
     ],
+  },
+  {
+    label: "Equipa",
+    items: [{ href: "/equipa", label: "Pessoas com acesso" }],
   },
 ];
 

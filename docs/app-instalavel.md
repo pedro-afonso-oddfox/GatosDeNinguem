@@ -26,3 +26,15 @@ so closing it does not sign the person out. Only on a personal device.
   server refuses the copy and the page says so.
 - Until it syncs, other volunteers do not see what was marked offline; the page says this clearly.
 - Signing out removes the saved shift and anything still waiting from the phone.
+
+## Who sees what (Gestão GN)
+
+Each person signs in with their email or mobile and a 6-digit code; there are no passwords. Gestores add people
+in **Equipa › Pessoas com acesso** and choose the role:
+
+- **Voluntário:** Hoje, Cuidados (medication, location, alerts), Escalas (shifts), Gatos, Notícias, Redes sociais, Loja (articles).
+- **Gestor:** everything, including people's personal data (adoption requests, godparents, foster families, donations), settings and the team.
+
+The API enforces this (`@Voluntarios()` on the routes volunteers may use, `apps/api/src/common/admin.guard.ts`) and
+records every change under the signed-in person's name. `ADMIN_TOKEN` remains as an emergency key for gestores.
+Codes by mobile need an SMS provider (not set up yet); until then they only reach people by email.

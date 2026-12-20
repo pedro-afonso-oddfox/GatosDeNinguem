@@ -9,6 +9,7 @@ import { PhotoManager } from "../components/PhotoManager";
 import { errorMessage, useApi } from "../lib/api";
 import { photoSrc } from "../lib/photos";
 import { slugify } from "../lib/slug";
+import { useTeam } from "../lib/equipa";
 
 type Tab = "pedidos" | "artigos" | "doacoes" | "contas";
 const tabs: { key: Tab; label: string }[] = [
@@ -24,13 +25,17 @@ const toEuroText = (cents: number) => (cents / 100).toFixed(2).replace(".", ",")
 type Draft = Partial<ProductInput>;
 
 export function LojaPage({ today = new Date() }: { today?: Date }) {
-  const [tab, setTab] = useState<Tab>("pedidos");
+  // Donations, offers and accounts have donors' personal data: volunteers only manage the articles.
+  const { isGestor } = useTeam();
+  const [chosen, setTab] = useState<Tab>();
+  const tab: Tab = chosen ?? (isGestor ? "pedidos" : "artigos");
+  const visible = isGestor ? tabs : tabs.filter((t) => t.key === "artigos");
   const [draft, setDraft] = useState<Draft>();
   return (
     <div className="gn-stack gn-stack--l">
       <h1>Loja solidária</h1>
       <div className="tabs" role="tablist" aria-label="Loja">
-        {tabs.map(({ key, label }) => (
+        {visible.map(({ key, label }) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className="tabs__tab" onClick={() => { setTab(key); setDraft(undefined); }}>{label}</button>
         ))}
       </div>

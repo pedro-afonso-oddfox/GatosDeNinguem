@@ -1,13 +1,14 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
 import { promotionEditSchema, socialRulesSchema } from "@gn/domain";
 import type { FastifyReply } from "fastify";
-import { AdminGuard } from "../common/admin.guard";
+import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { escapeHtml as escape, htmlPage as page } from "../common/html-page";
 import { parseBody } from "../common/validation";
 import { PromotionService } from "./promotion.service";
 
 /** Back office: review, approve and follow the promotion of each event. */
+@Voluntarios()
 @Controller("promocoes")
 @UseGuards(AdminGuard)
 export class PromocoesController {
