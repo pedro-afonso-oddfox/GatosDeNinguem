@@ -166,30 +166,47 @@ test("sponsor: Apadrinhar leads to sponsoring that cat, not to adopting it", asy
   await expect(page).toHaveURL(/\/apadrinhar\/tobias$/);
 
   await page.getByRole("button", { name: "Quero apadrinhar o Tobias" }).click();
+  // The automatic debit is set aside for now: the godparent gives by monthly bank transfer.
+  await expect(page.getByText("Débito direto todos os meses")).toHaveCount(0);
   await page.getByText("Outro valor").click();
   await page.getByLabel("Valor por mês, em euros").fill("2");
-  await page.getByRole("button", { name: "Continuar para o débito" }).click();
+  await page.getByRole("button", { name: "Enviar e ver o IBAN" }).click();
   await expect(page.getByText("O valor mínimo é 5 euros por mês")).toBeVisible();
   await expect(page.getByText("Indique o seu nome").first()).toBeVisible();
   await page.getByLabel("Valor por mês, em euros").fill("15");
   await page.getByLabel("O seu nome").fill("Ana Lima");
   await page.getByLabel("Email", { exact: true }).fill("ana@example.pt");
   await page.getByText("Tenho 18 anos ou mais e aceito").click();
-  await page.getByRole("button", { name: "Continuar para o débito" }).click();
+  await page.getByRole("button", { name: "Enviar e ver o IBAN" }).click();
   await expect(page.getByText("Obrigado! Tobias agradece.")).toBeVisible();
+  await expect(page.getByText("PT50 0045 1436 4033 0203 2321 6")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copiar IBAN" })).toBeVisible();
+  await expect(page.getByText("Como criar a transferência mensal")).toBeVisible();
+  await expect(page.locator(".steps li")).toHaveCount(7);
+  await expect(page.locator(".steps").getByText("15 €")).toBeVisible();
+  await expect(page.locator(".steps").getByText("Padrinho Tobias")).toBeVisible();
 });
 
-test("sponsor: while the direct debit is not set up, it is not offered", async ({ page }) => {
-  await page.route("**/api/padrinhos/debito", (route) => route.fulfill({ json: { available: false } }));
+test("sponsor: once the association's payment account is connected, the direct debit is offered again", async ({ page }) => {
+  await page.route("**/api/padrinhos/debito", (route) => route.fulfill({ json: { available: true } }));
   await page.goto("/apadrinhar/tobias");
   await page.getByRole("button", { name: "Quero apadrinhar o Tobias" }).click();
-  await expect(page.getByText("Para já, combinamos a contribuição consigo")).toBeVisible();
-  await expect(page.getByText("Débito direto todos os meses")).toHaveCount(0);
-  await page.getByLabel("O seu nome").fill("Ana Lima");
-  await page.getByLabel("Email", { exact: true }).fill("ana@example.pt");
+  await expect(page.getByText("Débito direto todos os meses")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continuar para o débito" })).toBeVisible();
+  await page.getByText("Transferência mensal pelo meu banco").click();
+  await expect(page.getByRole("button", { name: "Enviar e ver o IBAN" })).toBeVisible();
+});
+
+test("sponsor: someone who would rather be contacted is not shown the IBAN steps", async ({ page }) => {
+  await page.goto("/apadrinhar/tobias");
+  await page.getByRole("button", { name: "Quero apadrinhar o Tobias" }).click();
+  await page.getByText("Prefiro que me contactem").click();
+  await page.getByLabel("O seu nome").fill("Rui Sousa");
+  await page.getByLabel("Email", { exact: true }).fill("rui@example.pt");
   await page.getByText("Tenho 18 anos ou mais e aceito").click();
   await page.getByRole("button", { name: "Enviar pedido" }).click();
   await expect(page.getByText("Entramos em contacto nos próximos dias para combinar a contribuição")).toBeVisible();
+  await expect(page.locator(".steps")).toHaveCount(0);
 });
 
 test("descobrir: answer questions, see a match with reasons, save a cat", async ({ page }) => {

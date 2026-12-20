@@ -125,7 +125,8 @@ export const fosterHowLongLabel: Record<FosterApplication["howLong"], string> = 
 };
 
 /** How a godparent pays: a monthly automatic debit they set up themselves, or arranged with the team (transfer, MB WAY). */
-export const sponsorPaymentSchema = z.enum(["debito", "combinar"]);
+/** debito: automatic monthly debit; transferencia: standing order from their own bank (the site shows the IBAN and how); combinar: the team gets in touch. */
+export const sponsorPaymentSchema = z.enum(["debito", "transferencia", "combinar"]);
 export type SponsorPayment = z.infer<typeof sponsorPaymentSchema>;
 
 export const debitStatusSchema = z.enum(["a-configurar", "ativo", "falhou", "cancelado"]);
