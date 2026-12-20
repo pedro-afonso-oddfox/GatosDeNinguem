@@ -108,6 +108,14 @@ export async function getCat(slug: string): Promise<PublicCat | undefined> {
   return cat && toPublic(cat);
 }
 
+/**
+ * The photo a happy ending shows: the one from the new home when the team added it, otherwise the newest photo of the
+ * cat (photos are added at the end of the list), so it does not look the same as when the cat was waiting for a family.
+ */
+export function happyEndingPhoto({ cat, happyEnding }: Pick<HappyEndingItem, "cat" | "happyEnding">) {
+  return happyEnding?.photo ?? cat.photos[cat.photos.length - 1]!;
+}
+
 export async function listHappyEndings(): Promise<HappyEndingItem[]> {
   if (API_URL) return (await api<HappyEndingItem[]>("/cats/finais-felizes"))!;
   return seedCats
