@@ -4,6 +4,7 @@ import type { PhotoStore } from "../media/photo-store";
 import type { SponsorDebitProvider } from "../padrinhos/debit";
 import type { PatinhasRepository } from "../patinhas/repository";
 import type { Translator } from "../traducao/translator";
+import type { InstagramSource } from "../instagram/source";
 
 export type ApiOptions = {
   repository: ContentRepository;
@@ -17,6 +18,8 @@ export type ApiOptions = {
   notifyVolunteers?: (to: Account[], alert: CareAlert) => Promise<void>;
   /** Publishes event promotions, one function per channel that is set up (Meta Graph API, Resend…). */
   promotionPublishers?: Partial<Record<PromotionChannel, PromotionPublisher>>;
+  /** The association's Instagram posts, turned into cat drafts (Gatos › Do Instagram). Without it, that part shows how to set it up. */
+  instagram?: InstagramSource;
   /** Sends plain-text emails (Resend). Used for "Avisem-me quando chegarem gatos" confirmations and alerts. */
   sendEmail?: (emails: OutgoingEmail[]) => Promise<void>;
   /** Who receives the "Contactos" form (CONTACT_EMAIL_TO / CONTACT_EMAIL_CC). Default: gatosninguem@gmail.com, copy to gatosdeninguemvc@gmail.com. */

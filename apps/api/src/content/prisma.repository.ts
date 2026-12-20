@@ -6,7 +6,7 @@ import { fosterApplicationSchema, fosterApplicationStatus, fosterPlacementSchema
 import { itemDonationSchema, itemDonationStatus, productSchema, seedShopSettings, shopOrderSchema, shopSettingsSchema, shopSpendingSchema, type Product, type ShopOrder, type ShopSettings, type ShopSpending, type StoredItemDonation } from "@gn/domain";
 import { z } from "zod";
 import { catAlertSentSchema, catAlertSubscriberSchema, type CatAlertSent, type CatAlertSubscriber } from "@gn/domain";
-import { chatLedgerSchema, promotionEnd, promotionKey, withDefaultRules, type ChatLedger, type SocialRules } from "@gn/domain";
+import { chatLedgerSchema, instagramInboxSchema, type InstagramInbox, promotionEnd, promotionKey, withDefaultRules, type ChatLedger, type SocialRules } from "@gn/domain";
 import { adoptionInterestSchema, catSchema, impactSchema, pageSchema, partnerApplicationSchema, partnerSchema, postSchema, promotionSchema, seoSettingsSchema, type Cat, type Impact, type NewsletterSignup, type Page, type Partner, type Post, type Promotion, type Redirect, type SeoSettings } from "@gn/domain";
 import type { ContentRepository, StoredAdoptionInterest, StoredPartnerApplication } from "./repository";
 
@@ -15,6 +15,7 @@ const IMPACT_KEY = "impact";
 const SHOP_KEY = "loja";
 const SOCIAL_RULES_KEY = "redes-sociais:gatilhos";
 const CHAT_LEDGER_KEY = "whatsapp:importado";
+const INSTAGRAM_KEY = "instagram:rascunhos";
 
 /** PostgreSQL storage. Documents are re-validated on read so bad rows fail loudly. */
 export class PrismaContentRepository implements ContentRepository {
@@ -227,6 +228,16 @@ export class PrismaContentRepository implements ContentRepository {
   async saveChatLedger(ledger: ChatLedger) {
     await this.db.setting.upsert({ where: { key: CHAT_LEDGER_KEY }, create: { key: CHAT_LEDGER_KEY, value: ledger as object }, update: { value: ledger as object } });
     return ledger;
+  }
+
+  async getInstagramInbox(): Promise<InstagramInbox> {
+    const r = await this.db.setting.findUnique({ where: { key: INSTAGRAM_KEY } });
+    return instagramInboxSchema.parse(r?.value ?? {});
+  }
+  async saveInstagramInbox(inbox: InstagramInbox) {
+    const value = instagramInboxSchema.parse(inbox) as object;
+    await this.db.setting.upsert({ where: { key: INSTAGRAM_KEY }, create: { key: INSTAGRAM_KEY, value }, update: { value } });
+    return inbox;
   }
 
   async getSeoSettings() {

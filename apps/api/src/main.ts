@@ -8,6 +8,8 @@ import { InMemoryPatinhasRepository, type PatinhasRepository } from "./patinhas/
 import { stripeSepaDebit } from "./padrinhos/debit";
 import { metaPublishers, resendNewsletterPublisher, tiktokPublisher } from "./promocao/publishers";
 import { PromotionService } from "./promocao/promotion.service";
+import { InstagramService } from "./instagram/instagram.service";
+import { demoInstagramSource, instagramGraphSource } from "./instagram/source";
 import { deeplTranslator } from "./traducao/translator";
 import { formatFeatures, lisbonNow, lisbonToUtc, parseFeatures, type Account, type CareAlert, type Contact, type PushSubscriptionJson } from "@gn/domain";
 import type { OutgoingEmail, PushNotification } from "./common/options";
@@ -139,6 +141,17 @@ function promotionPublishers() {
   return { ...meta, ...tiktok, ...(key ? { email: resendNewsletterPublisher({ apiKey: key, from }) } : {}) };
 }
 
+/**
+ * Cat drafts from the association's Instagram: the same Meta Page token as promotions (needs instagram_basic)
+ * and the Instagram account id. The demo without a database shows two example posts.
+ */
+function instagramSource() {
+  const token = process.env.META_PAGE_TOKEN;
+  const igUserId = process.env.META_IG_USER_ID;
+  if (token && igUserId) return instagramGraphSource({ igUserId, pageToken: token, graphVersion: process.env.META_GRAPH_VERSION });
+  return process.env.DATABASE_URL ? undefined : demoInstagramSource;
+}
+
 /** "Contactos" form recipients. CONTACT_EMAIL_CC takes a comma-separated list; set it empty for no copy. */
 function contactRecipients() {
   const to = process.env.CONTACT_EMAIL_TO?.trim();
@@ -236,6 +249,7 @@ const options = {
   managementUrl: process.env.MANAGEMENT_APP_URL ?? "https://gatosdeninguem.pt/admin",
   siteUrl: process.env.PUBLIC_SITE_URL,
   promotionPublishers: promotionPublishers(),
+  instagram: instagramSource(),
   sendEmail: emailSender(),
   contactRecipients: contactRecipients(),
   ...(await pushSender()),
@@ -249,4 +263,11 @@ await promotions.draftMissing().catch((err) => console.error("Could not draft ev
 const runPromotions = () => promotions.runDue().catch((err) => console.error("Could not publish event promotions", err));
 setInterval(runPromotions, 10 * 60_000).unref();
 setTimeout(runPromotions, 30_000).unref();
+// New Instagram posts become cat drafts every hour (and whenever someone presses "Procurar agora").
+const instagram = app.get(InstagramService);
+if (instagram.configured && options.publicUrl) {
+  const checkInstagram = () => instagram.check(options.publicUrl).catch((err) => console.error("Could not read Instagram", err));
+  setInterval(checkInstagram, 60 * 60_000).unref();
+  setTimeout(checkInstagram, 60_000).unref();
+}
 await app.listen({ port: Number(process.env.PORT ?? 4000), host: "0.0.0.0" });
