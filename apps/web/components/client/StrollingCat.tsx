@@ -12,6 +12,8 @@ import sprites from "../../public/gato/acoes.json";
 
 const VISIT_KEY = "gn-passeio";
 const LAST_KEY = "gn-passeio-ultimo";
+/** The last cat shown in this page, for browsers that refuse localStorage (it still takes turns until a reload). */
+let lastShown: string | undefined;
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 type Action = keyof typeof sprites.actions;
 /**
@@ -44,7 +46,7 @@ function readState(): StrollState & { lastSlug?: string } {
   } catch { /* private mode: every visit starts afresh */ }
   const state = { visitStart: visit.visitStart ?? Date.now(), lastWalk: visit.lastWalk, declined: visit.declined, lastSlug };
   if (!visit.visitStart) saveVisit({});
-  return state;
+  return { ...state, lastSlug: state.lastSlug ?? lastShown };
 }
 
 function saveVisit(changes: Partial<StrollState>) {
@@ -136,6 +138,7 @@ export function StrollingCat({ cats, everySeconds }: { cats: NewCat[]; everySeco
       previewed.current = true;
       // counted from now too, in case the page is closed while it is out
       saveVisit({ lastWalk: Date.now() });
+      lastShown = next.slug;
       try { localStorage.setItem(LAST_KEY, next.slug); } catch { /* private mode */ }
       // Its pictures first (fetched only now), so it never walks in half drawn; standing is rare, so it comes later.
       Promise.all(Object.keys(sprites.actions).filter((a) => a !== "stand").map((a) => {

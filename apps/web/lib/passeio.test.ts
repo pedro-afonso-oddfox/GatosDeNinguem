@@ -29,10 +29,21 @@ describe("which cat walks", () => {
     { slug: "tobias", listedAt: "2026-03-01T00:00:00Z" },
     { slug: "nina", listedAt: "2026-06-01T00:00:00Z" },
   ];
-  it("starts with the cat waiting longest, then takes turns", () => {
-    expect(pickCat(cats)?.slug).toBe("tobias");
+  it("starts at a random cat on a first visit, then takes turns", () => {
+    expect(pickCat(cats, undefined, () => 0)?.slug).toBe("tobias");
+    expect(pickCat(cats, undefined, () => 0.99)?.slug).toBe("mia");
+    expect(pickCat(cats, "adotado-entretanto", () => 0.5)?.slug).toBe("nina");
     expect(pickCat(cats, "tobias")?.slug).toBe("nina");
     expect(pickCat(cats, "mia")?.slug).toBe("tobias");
     expect(pickCat([], "mia")).toBeUndefined();
+  });
+
+  it("never shows the same cat twice in a row while there are others", () => {
+    let last: string | undefined;
+    for (let n = 0; n < 9; n++) {
+      const next = pickCat(cats, last)!.slug;
+      expect(next).not.toBe(last);
+      last = next;
+    }
   });
 });
