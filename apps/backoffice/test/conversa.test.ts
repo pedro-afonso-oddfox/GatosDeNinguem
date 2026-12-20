@@ -35,9 +35,17 @@ describe("reading the .zip an iPhone exports", () => {
     expect([...photos.keys()]).toEqual(["00003-PHOTO-2025-06-20-11-40-13.jpg"]);
   });
 
+  it("finds the conversation when the index leaves it out and its size is only written after its data", async () => {
+    // As Pedro's iPhone export: the index lists only photos and videos, and every entry uses a data descriptor.
+    const zip = Uint8Array.from(atob("UEsDBBQACAAAAAAAIQAAAAAAAAAAAAAAAAAmAAAAMDAwMDAwMTItUEhPVE8tMjAyNS0wNi0yMC0xMS00MC0xNS5qcGf/2AABUEsHCPON3AsEAAAABAAAAFBLAwQUAAgACAAAACEAAAAAAAAAAAAAAAAACQAAAF9jaGF0LnR4dHvU0BdtZKBvaKRvZGBkpqNgYGllaGplYhKr4JtYlJmoEJyZU5ZopeCo4FpcUpSak6hQlp+bWZJfygUAUEsHCL+IZJg7AAAAOQAAAFBLAQIUAxQACAAAAAAAIQDzjdwLBAAAAAQAAAAmAAAAAAAAAAAAAACAAQAAAAAwMDAwMDAxMi1QSE9UTy0yMDI1LTA2LTIwLTExLTQwLTE1LmpwZ1BLBQYAAAAAAQABAFQAAADKAAAAAAA="), (c) => c.charCodeAt(0));
+    const { text, photos } = await readChatFile(new File([zip], "iphone.zip"));
+    expect(parseWhatsAppChat(text)).toHaveLength(1);
+    expect([...photos.keys()]).toEqual(["00000012-PHOTO-2025-06-20-11-40-15.jpg"]);
+  });
+
   it("says what it found when there is no conversation inside", async () => {
     const zip = Uint8Array.from(atob("UEsDBBQAAAAAAAAAIQB+kj9/AwAAAAMAAAAmAAAAMDAwMDAwMTItUEhPVE8tMjAyNi0xMi0yMC0wOS0xNi0wMi5qcGf/2AFQSwMEFAAAAAAAAAAhAAAAAAAAAAAAAAAAAAoAAAAuX2NoYXQudHh0UEsBAhQDFAAAAAAAAAAhAH6SP38DAAAAAwAAACYAAAAAAAAAAAAAAIABAAAAADAwMDAwMDEyLVBIT1RPLTIwMjYtMTItMjAtMDktMTYtMDIuanBnUEsBAhQDFAAAAAAAAAAhAAAAAAAAAAAAAAAAAAoAAAAAAAAAAAAAAIABRwAAAC5fY2hhdC50eHRQSwUGAAAAAAIAAgCMAAAAbwAAAAAA"), (c) => c.charCodeAt(0));
-    await expect(readChatFile(new File([zip], "fotos.zip"))).rejects.toThrow("Dentro do ficheiro encontrámos: 00000012-PHOTO-2026-12-20-09-16-02.jpg, ._chat.txt.");
+    await expect(readChatFile(new File([zip], "fotos.zip"))).rejects.toThrow("não tem a conversa (.txt). Dentro do ficheiro encontrámos: 00000012-PHOTO-2026-12-20-09-16-02.jpg, ._chat.txt.");
   });
 
   it("says what to do when the file is not a readable zip", async () => {
