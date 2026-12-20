@@ -235,6 +235,16 @@ describe("Finais felizes", () => {
     expect(lua.happyEnding).toEqual({ text: "A Lua já manda na casa toda.", adopterConsent: true, adopterName: "Família Lopes", adopterTown: "Darque" });
   });
 
+  it("opens a new cat already adopted, for a happy ending from before the new site", async () => {
+    const user = userEvent.setup();
+    const { container } = renderAt("/gatos");
+    await user.click(await screen.findByRole("button", { name: "Adicionar final feliz" }));
+    expect(screen.getByRole("heading", { name: "Novo final feliz" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Já foi adotado" })).toBeChecked();
+    expect(screen.getByRole("heading", { name: "Final feliz" })).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
   it("only asks for a happy ending once the cat is adopted", async () => {
     const user = userEvent.setup();
     renderAt("/gatos");

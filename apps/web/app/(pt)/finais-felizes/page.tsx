@@ -21,18 +21,32 @@ export default async function HappyEndingsPage({ params }: LangProps) {
   return (
     <>
       <PageHero heading={page.heading} intro={page.intro} introLang={page.ptOnly ? "pt-PT" : undefined} crumbs={[{ href: "/", label: crumbs[lang].home }, { label: page.heading }]}>
-        <p className="gn-lead">{t({
-          pt: <><strong>{n}</strong> {n === 1 ? "gato encontrou" : "gatos encontraram"} família através do site.</>,
-          en: <><strong>{n}</strong> {n === 1 ? "cat has" : "cats have"} found a family through the site.</>,
-          es: <><strong>{n}</strong> {n === 1 ? "gato encontró" : "gatos encontraron"} familia a través de la web.</>,
-          fr: <><strong>{n}</strong> {n === 1 ? "chat a" : "chats ont"} trouvé une famille grâce au site.</>,
-        })}</p>
+        {n > 0 ? (
+          <p className="gn-lead">{t({
+            pt: <><strong>{n}</strong> {n === 1 ? "gato encontrou" : "gatos encontraram"} família através do site.</>,
+            en: <><strong>{n}</strong> {n === 1 ? "cat has" : "cats have"} found a family through the site.</>,
+            es: <><strong>{n}</strong> {n === 1 ? "gato encontró" : "gatos encontraron"} familia a través de la web.</>,
+            fr: <><strong>{n}</strong> {n === 1 ? "chat a" : "chats ont"} trouvé une famille grâce au site.</>,
+          })}</p>
+        ) : null}
       </PageHero>
-      <Section>
-        <Grid>
-          {items.map((item) => <HappyEndingCard key={item.cat.id} item={item} titleAs="h2" />)}
-        </Grid>
-      </Section>
+      {n > 0 ? (
+        <Section>
+          <Grid>
+            {items.map((item) => <HappyEndingCard key={item.cat.id} item={item} titleAs="h2" />)}
+          </Grid>
+        </Section>
+      ) : (
+        <Section>
+          {/* Not "0 gatos": the new site starts empty, and the first stories are on their way. */}
+          <p className="gn-lead">{t({
+            pt: "As primeiras histórias estão a chegar. Em breve vai encontrar aqui os gatos que já têm família.",
+            en: "The first stories are on their way. Soon you will find here the cats who already have a family.",
+            es: "Las primeras historias están llegando. Pronto encontrará aquí a los gatos que ya tienen familia.",
+            fr: "Les premières histoires arrivent. Bientôt, vous trouverez ici les chats qui ont déjà une famille.",
+          })}</p>
+        </Section>
+      )}
       <Section
         tone="soft"
         heading={t({ pt: "Adotou um dos nossos gatos?", en: "Did you adopt one of our cats?", es: "¿Adoptó a uno de nuestros gatos?", fr: "Vous avez adopté l’un de nos chats ?" })}
