@@ -21,6 +21,17 @@ describe("reading the .zip an iPhone exports", () => {
     expect(parseWhatsAppChat(text)).toHaveLength(3);
   });
 
+  it("finds the conversation even when the zip's index is damaged", async () => {
+    const zip = Uint8Array.from(atob("UEsDBBQAAAAIAAAAIQDoaj6LOAAAADYAAAASAAAAQ29udmVyc2EvX2NoYXQudHh0izYy0Dc00jcyMDLTUTCwtDI0tTIxiVXwTSzKTFQIzswpS7RScFRwLS4pSs1JVCjLz80syS/lAgBYWFhYFAMUAAAACAAAACEA6Go+izgAAAA2AAAAEgAAAAAAAAAAAAAAgAEAAAAAQ29udmVyc2EvX2NoYXQudHh0UEsFBgAAAAABAAEAQAAAAGgAAAAAAA=="), (c) => c.charCodeAt(0));
+    const { text } = await readChatFile(new File([zip], "estragado.zip"));
+    expect(parseWhatsAppChat(text)).toHaveLength(1);
+  });
+
+  it("says what it found when there is no conversation inside", async () => {
+    const zip = Uint8Array.from(atob("UEsDBBQAAAAAAAAAIQB+kj9/AwAAAAMAAAAmAAAAMDAwMDAwMTItUEhPVE8tMjAyNi0xMi0yMC0wOS0xNi0wMi5qcGf/2AFQSwMEFAAAAAAAAAAhAAAAAAAAAAAAAAAAAAoAAAAuX2NoYXQudHh0UEsBAhQDFAAAAAAAAAAhAH6SP38DAAAAAwAAACYAAAAAAAAAAAAAAIABAAAAADAwMDAwMDEyLVBIT1RPLTIwMjYtMTItMjAtMDktMTYtMDIuanBnUEsBAhQDFAAAAAAAAAAhAAAAAAAAAAAAAAAAAAoAAAAAAAAAAAAAAIABRwAAAC5fY2hhdC50eHRQSwUGAAAAAAIAAgCMAAAAbwAAAAAA"), (c) => c.charCodeAt(0));
+    await expect(readChatFile(new File([zip], "fotos.zip"))).rejects.toThrow("Dentro do ficheiro encontrámos: 00000012-PHOTO-2026-12-20-09-16-02.jpg, ._chat.txt.");
+  });
+
   it("says what to do when the file is not a readable zip", async () => {
     await expect(readChatFile(new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])], "x.zip"))).rejects.toThrow("Sem multimédia");
   });

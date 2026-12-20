@@ -1,4 +1,4 @@
-import { inflateSync } from "fflate";
+import { inflateSync, unzipSync } from "fflate";
 
 /** A WhatsApp export as the phone gives it: the conversation's text, and the photos when "Incluir multimédia" was chosen. */
 export type ChatFile = { text: string; photos: Map<string, File> };
@@ -38,7 +38,7 @@ async function zipEntries(file: Blob): Promise<Entry[]> {
   let dirSize = u32(tail, eocd + 12);
   let dirOffset = u32(tail, eocd + 16);
   // ZIP64 (very big exports): the real numbers are in the ZIP64 record.
-  if (dirOffset === 0xffffffff || count === 0xffff) {
+  if (dirOffset === 0xffffffff || dirSize === 0xffffffff || count === 0xffff) {
     const loc = eocd - 20;
     if (loc < 0 || u32(tail, loc) !== 0x07064b50) throw new Error(TOO_BIG);
     const rec = await readBytes(file.slice(u64(tail, loc + 8), u64(tail, loc + 8) + 56));
@@ -72,6 +72,33 @@ async function zipEntries(file: Blob): Promise<Entry[]> {
   return out;
 }
 
+/**
+ * Plan B: walks the zip from the start, one local file header after the other, until it finds the conversation.
+ * Works when the index at the end cannot be read; stops at a file whose size is only written after its data.
+ */
+async function scanForChat(file: Blob, limit = 2000): Promise<Entry | undefined> {
+  const decoder = new TextDecoder("utf-8");
+  let offset = 0;
+  for (let n = 0; n < limit && offset + 30 <= file.size; n++) {
+    const head = await readBytes(file.slice(offset, offset + 30));
+    if (u32(head, 0) !== 0x04034b50) return undefined;
+    const flags = u16(head, 6), method = u16(head, 8);
+    let size = u32(head, 18);
+    const nameLen = u16(head, 26), extraLen = u16(head, 28);
+    const meta = await readBytes(file.slice(offset + 30, offset + 30 + nameLen + extraLen));
+    const name = decoder.decode(meta.subarray(0, nameLen));
+    for (let e = nameLen; e + 4 <= meta.length;) {
+      const id = u16(meta, e), len = u16(meta, e + 2);
+      if (id === 0x0001 && size === 0xffffffff && len >= 16) size = u64(meta, e + 12);
+      e += 4 + len;
+    }
+    if (/\.txt$/i.test(name) && !name.split("/").pop()!.startsWith("._")) return { name, method, size, offset };
+    if (flags & 0x08 && size === 0) return undefined;
+    offset += 30 + nameLen + extraLen + size;
+  }
+  return undefined;
+}
+
 /** One file's bytes, as a slice of the zip (no copy) when it is stored, or inflated when compressed. */
 async function entryBlob(file: Blob, e: Entry, type: string): Promise<Blob> {
   const head = await readBytes(file.slice(e.offset, e.offset + 30));
@@ -87,20 +114,39 @@ async function entryBlob(file: Blob, e: Entry, type: string): Promise<Blob> {
 export async function readChatFile(file: Blob): Promise<ChatFile> {
   const start = await readBytes(file.slice(0, 4));
   if (!isZip(start)) return { text: new TextDecoder("utf-8").decode(await readBytes(file)), photos: new Map() };
-  let entries: Entry[];
+  let entries: Entry[] = [];
   try {
     entries = await zipEntries(file);
   } catch {
-    throw new Error(TOO_BIG);
+    // The index could not be read: the plan B below still looks for the conversation.
   }
   const files = entries.filter((e) => !e.name.endsWith("/"));
-  const chat = files.find((e) => /(^|\/)_chat\.txt$/i.test(e.name)) ?? files.find((e) => /\.txt$/i.test(e.name));
-  if (!chat) throw new Error("Este .zip não tem a conversa (.txt). Use «Exportar conversa» no WhatsApp.");
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8").decode(await readBytes(await entryBlob(file, chat, "text/plain")));
-  } catch {
-    throw new Error(TOO_BIG);
+  // macOS adds "._name" copies with no content; they are not the conversation.
+  const isChat = (e: Entry) => !e.name.split("/").pop()!.startsWith("._");
+  let chat = files.find((e) => /(^|\/)_chat\.txt$/i.test(e.name) && isChat(e)) ?? files.find((e) => /\.txt$/i.test(e.name) && isChat(e));
+  if (!chat) chat = await scanForChat(file).catch(() => undefined);
+  let text: string | undefined;
+  if (chat) {
+    try {
+      text = new TextDecoder("utf-8").decode(await readBytes(await entryBlob(file, chat, "text/plain")));
+    } catch {
+      text = undefined;
+    }
+  }
+  // Last resort for files that are not too big: open the whole zip at once, as before.
+  if (text === undefined && file.size <= 150_000_000) {
+    try {
+      const all = unzipSync(await readBytes(file), { filter: (f) => /\.txt$/i.test(f.name) && !f.name.split("/").pop()!.startsWith("._") });
+      const name = Object.keys(all).find((n) => /(^|\/)_chat\.txt$/i.test(n)) ?? Object.keys(all)[0];
+      if (name) text = new TextDecoder("utf-8").decode(all[name]);
+    } catch {
+      // Falls through to the message below.
+    }
+  }
+  if (text === undefined) {
+    const names = files.map((e) => e.name.split("/").pop()!).filter(Boolean);
+    const seen = names.length ? ` Dentro do ficheiro encontrámos: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` e mais ${names.length - 5}` : ""}.` : "";
+    throw new Error(`Este .zip não tem a conversa (.txt).${seen} Use «Exportar conversa» no WhatsApp, de preferência «Sem multimédia».`);
   }
   const photos = new Map<string, File>();
   for (const e of files) {
