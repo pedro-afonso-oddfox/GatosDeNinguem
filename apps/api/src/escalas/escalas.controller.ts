@@ -4,6 +4,8 @@ import {
   checkIn,
   expandWeeklyRule,
   fosterApplicationSchema,
+  fosterCanHostLabel,
+  fosterHowLongLabel,
   fosterApplicationStatus,
   fosterPlacementSchema,
   freeSpots,
@@ -24,6 +26,7 @@ import { z } from "zod";
 import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
+import { notifyAssociation } from "../common/association-mail";
 import { volunteerIdFromPhone } from "../common/volunteer";
 import { SponsorService } from "../padrinhos/sponsor.service";
 import { PatinhasService } from "../patinhas/service";
@@ -186,6 +189,16 @@ export class EscalasController {
     if (body && typeof body === "object" && (body as Record<string, unknown>).website_url) return { ok: true };
     const input = parseBody(fosterApplicationSchema, body);
     await this.repo.saveFosterApplication({ ...input, id: randomUUID(), receivedAt: this.now().toISOString(), status: "nova" });
+    await notifyAssociation(this.options, "Família temporária", [
+      ["Nome", input.name],
+      ["Telefone", input.phone],
+      ["Email", input.email],
+      ["Onde vive", input.town],
+      ["Pode acolher", fosterCanHostLabel[input.canHost]],
+      ["Durante quanto tempo", fosterHowLongLabel[input.howLong]],
+      ["Outros animais", input.otherAnimals],
+      ["Mensagem", input.message],
+    ], input.email);
     return { ok: true };
   }
 
@@ -218,6 +231,16 @@ export class EscalasController {
     const cat = await this.repo.getCatBySlug(input.catSlug);
     if (!cat || cat.status === "adotado") throw new NotFoundException("Este gato já não precisa de padrinho. Escolha outro, por favor.");
     const sponsorship = await this.repo.saveSponsorship(sponsorshipFromRequest(input, randomUUID(), this.now().toISOString().slice(0, 10)));
+    await notifyAssociation(this.options, "Quero apadrinhar", [
+      ["Nome", input.name],
+      ["Gato", cat.name],
+      ["Valor por mês", `${input.monthlyAmount} €`],
+      ["Pagamento", input.payment === "debito" ? "Débito direto" : "Outra forma (combinar com a pessoa)"],
+      ["Email", input.email],
+      ["Telefone", input.phone],
+      ["Quer notícias por email", input.newsByEmail],
+      ["Mensagem", input.message],
+    ], input.email);
     if (input.payment !== "debito" || !this.sponsors.debitReady) return { ok: true };
     try {
       return { ok: true, ...(await this.sponsors.startDebit(sponsorship)) };

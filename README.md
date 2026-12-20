@@ -87,7 +87,8 @@ API tests against Postgres run when `DATABASE_URL` is set. Every public page is 
 | `UPLOAD_STORAGE` | api | `database` keeps photos in Postgres instead, for hosts without a persistent disk |
 | `PUBLIC_API_URL` | api | Public address used in photo URLs (on Render, `RENDER_EXTERNAL_URL`) |
 | `VITE_SITE_URL` | backoffice | Public site address, for links to the site |
-| `RESEND_API_KEY`, `LOGIN_EMAIL_FROM` | api | Sends sign-in codes by email (Resend). Without it codes only go to the log |
+| `RESEND_API_KEY`, `LOGIN_EMAIL_FROM` | api | All email (Resend): sign-in codes, contact form, site requests to the association, alerts. Without the key codes only go to the log. `LOGIN_EMAIL_FROM` is optional (default `Gatos de Ninguém <nao-responder@gatosdeninguem.pt>`); blank values and webmail senders such as @gmail.com are ignored, because Resend only sends from a verified domain |
+| `CONTACT_EMAIL_TO`, `CONTACT_EMAIL_CC` | api | Who gets the contact form and the site's requests (adoption, sponsoring, foster home, partners, donated items). Default `gatosninguem@gmail.com`, copy to `gatosdeninguemvc@gmail.com`. Back office › Avisos › Emails do site sends a test |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | api | Optional: "Avisem-me de gatos novos" as notifications on the visitor's device. Make the pair with `npx web-push generate-vapid-keys`. Without them only email is offered |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | api | Godparents' monthly SEPA debit (see [docs/debito-direto.md](docs/debito-direto.md)). Without them, the team arranges payment by hand |
 | `SPONSOR_EMAIL_FROM` | api | Sender of the news emails to godparents (default: `LOGIN_EMAIL_FROM`) |

@@ -1,7 +1,10 @@
 import { Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Put, UseGuards } from "@nestjs/common";
 import {
   donationAmountSchema,
+  itemConditionLabel,
   itemDonationSchema,
+  itemHandoverLabel,
+  productCategoryLabel,
   itemDonationStatus,
   orderCode,
   orderErrorMessage,
@@ -23,6 +26,7 @@ import { z } from "zod";
 import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
+import { notifyAssociation } from "../common/association-mail";
 import { TranslationService } from "../traducao/translation.service";
 
 const isBot = (body: unknown) => !!(body && typeof body === "object" && (body as Record<string, unknown>).website_url);
@@ -69,6 +73,16 @@ export class LojaController {
     if (isBot(body)) return { ok: true };
     const input = parseBody(itemDonationSchema, body);
     await this.repo.saveItemDonation({ ...input, id: randomUUID(), receivedAt: this.now().toISOString(), status: "nova" });
+    await notifyAssociation(this.options, "Doar artigos à loja", [
+      ["Nome", input.name],
+      ["O que quer doar", input.what],
+      ["Categoria", productCategoryLabel[input.category]],
+      ["Estado", itemConditionLabel[input.condition]],
+      ["Entrega", itemHandoverLabel[input.handover]],
+      ["Telefone", input.phone],
+      ["Email", input.email],
+      ["Onde vive", input.town],
+    ], input.email);
     return { ok: true };
   }
 

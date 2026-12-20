@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { AdminGuard } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
+import { notifyAssociation } from "../common/association-mail";
 import { TranslationService } from "../traducao/translation.service";
 
 const partnerInput = partnerSchema.omit({ id: true });
@@ -33,6 +34,14 @@ export class PartnersController {
     if (body && typeof body === "object" && (body as Record<string, unknown>).website_url) return { ok: true };
     const application = parseBody(partnerApplicationSchema, body);
     await this.repo.savePartnerApplication({ ...application, id: randomUUID(), receivedAt: new Date().toISOString() });
+    await notifyAssociation(this.options, "Seja parceiro", [
+      ["Negócio", application.businessName],
+      ["Nome", application.contactName],
+      ["Email", application.email],
+      ["Telefone", application.phone],
+      ["Localidade", application.town],
+      ["O que oferece", application.offer],
+    ], application.email);
     return { ok: true };
   }
 
