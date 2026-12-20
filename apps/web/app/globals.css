@@ -376,7 +376,8 @@ main:has(> .gn-section--soft:last-child) + .site-footer { margin-top: 0; }
   .cat-rail__track::-webkit-scrollbar { display: none; }
   .cat-rail__track > li { scroll-snap-align: start; }
 }
-@media (min-width: 60rem) { .cat-rail__track { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); } }
+/* auto-fill, not auto-fit: with only one or two cats each card keeps its size instead of stretching across the page. */
+@media (min-width: 60rem) { .cat-rail__track { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); } }
 
 /* Adotar: quick filter chips. Phones: one row that scrolls sideways; wide screens: wraps. */
 .cat-filter { display: grid; gap: var(--gn-space-m); }

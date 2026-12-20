@@ -6,7 +6,7 @@ import { CatAlertButton } from "@/components/client/CatAlerts";
 import { CatFilter } from "@/components/client/CatFilter";
 import { FavoritesStrip } from "@/components/client/FavoritesStrip";
 import { PageHero } from "@/components/PageHero";
-import { getPage, listCats, listHappyEndings, type PublicCat } from "@/lib/content";
+import { getPage, happyEndingPhoto, listCats, listHappyEndings, type PublicCat } from "@/lib/content";
 import { localizePage } from "@/lib/i18n/content";
 import { adoptionSteps, catFilters, crumbs } from "@/lib/i18n/labels";
 import { langFrom, type LangProps } from "@/lib/i18n/server";
@@ -38,7 +38,7 @@ export default async function AdoptPage({ params }: LangProps) {
         {happy.length > 0 ? (
           <a className="happy-link" href={l("/finais-felizes")}>
             <span className="happy-link__faces" aria-hidden="true">
-              {happy.slice(0, 3).map(({ cat, happyEnding }) => { const p = happyEnding?.photo ?? cat.photos[0]!; return <img key={cat.id} src={p.url} alt="" width={40} height={40} {...photoSizes(p.url, "40px")} {...photoFocus(p.focus)} />; })}
+              {happy.slice(0, 3).map(({ cat, happyEnding }) => { const p = happyEndingPhoto({ cat, happyEnding }); return <img key={cat.id} src={p.url} alt="" width={40} height={40} {...photoSizes(p.url, "40px")} {...photoFocus(p.focus)} />; })}
             </span>
             <span>{t({
               pt: <><strong>{happy.length} {happy.length === 1 ? "gato já encontrou" : "gatos já encontraram"} família.</strong> Ver os finais felizes</>,
