@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -62,6 +62,19 @@ describe("Importar do WhatsApp", () => {
     const card = within(screen.getByRole("list", { name: "Propostas" })).getByRole("article");
     expect(within(card).getByLabelText("Para onde")).toHaveValue("caramelo");
     expect(within(card).getByLabelText("Em jaula")).toBeChecked();
+  });
+
+  it("can read again, from a chosen day, messages already imported (for something ignored by mistake)", async () => {
+    renderPage();
+    await userEvent.upload(await screen.findByLabelText("Ficheiro da conversa"), chatFile(CHAT));
+    await userEvent.click(await screen.findByRole("button", { name: "Terminar importação" }));
+    await screen.findByText(/Importação terminada/);
+    await userEvent.upload(screen.getByLabelText("Ficheiro da conversa"), chatFile(CHAT));
+    expect(await screen.findByText(/A conversa tem 4 mensagens/)).toHaveTextContent("4 já importadas e 0 novas");
+    await userEvent.click(screen.getByText("Ler outra vez mensagens já importadas"));
+    expect(screen.getByLabelText("A partir do dia")).toHaveValue("2026-12-20");
+    await userEvent.click(screen.getByRole("button", { name: "Ler outra vez desde este dia" }));
+    await waitFor(() => expect(screen.getByText(/A conversa tem 4 mensagens/)).toHaveTextContent("0 já importadas e 4 novas. Destas, saíram 2 propostas para a gestão."));
   });
 
   it("with AI on, sends pseudonymous messages and turns its answer into appointments, treatments, adoptions, shifts and new cats", async () => {

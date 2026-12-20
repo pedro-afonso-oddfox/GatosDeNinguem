@@ -53,18 +53,30 @@ export function WhatsAppPage({ initialFile }: { initialFile?: File }) {
   const [done, setDone] = useState<Record<string, Outcome>>({});
   const [finished, setFinished] = useState<{ saved: number; at?: string }>();
   const fileInput = useRef<HTMLInputElement>(null);
+  const lastFile = useRef<Blob | undefined>(undefined);
+  const [since, setSince] = useState("");
 
   const ready = shelter.data && stock.data && ledger.data && !ai.isLoading;
 
-  async function load(file: Blob) {
+  /**
+   * Reads the file. With `from` (a day), the messages since that day are read again even if already imported:
+   * for proposals ignored by mistake in an earlier import.
+   */
+  async function load(file: Blob, from?: string) {
+    lastFile.current = file;
     setError(undefined); setFinished(undefined); setDone({}); setReading(true);
     try {
       const current = await qc.fetchQuery({ queryKey: ["chat-ledger"], queryFn: () => api.chatLedger(), staleTime: 0 });
+      const pick = (all: ChatMessage[]) => {
+        if (!from) return newMessages(all, current);
+        const fresh = all.filter((m) => m.date >= from);
+        return { fresh, repeated: all.length - fresh.length };
+      };
       // Only the photos of messages not imported yet are opened: a big group's export has thousands.
-      const { text, photos } = await readChatFile(file, { photosWanted: (t) => new Set(newMessages(parseWhatsAppChat(t), current).fresh.flatMap((m) => m.attachments)) });
+      const { text, photos } = await readChatFile(file, { photosWanted: (t) => new Set(pick(parseWhatsAppChat(t)).fresh.flatMap((m) => m.attachments)) });
       const messages = parseWhatsAppChat(text);
       if (!messages.length) throw new Error("Este ficheiro não parece uma conversa exportada do WhatsApp. No grupo, use «Exportar conversa».");
-      const { fresh, repeated } = newMessages(messages, current);
+      const { fresh, repeated } = pick(messages);
       setLoaded({ messages, photos, fresh, repeated });
       setAiReading(undefined);
       if (ai.data?.on && fresh.length) void readWithAi(fresh);
@@ -217,6 +229,19 @@ export function WhatsAppPage({ initialFile }: { initialFile?: File }) {
             {aiBusy ? <p role="status"><AnimatedLogo variant="loader" size={40} /> A IA está a ler as mensagens novas{aiRead!.parts > 1 ? ` (parte ${aiRead!.done + 1} de ${aiRead!.parts})` : ""}. Pode demorar um minuto.</p> : null}
             {aiRead && !aiBusy && aiRead.failed.length ? <Notice tone="warning" title="A IA não conseguiu ler tudo">{aiRead.failed.length === 1 ? "1 mensagem foi lida" : `${aiRead.failed.length} mensagens foram lidas`} só com a leitura simples. Pode importar a conversa outra vez mais tarde.</Notice> : null}
             <Checkbox id="wa-equipa" label="Só mensagens de pessoas com acesso à gestão" checked={onlyTeam} onChange={setOnlyTeam} />
+            {loaded.repeated ? (
+              <details className="gn-stack gn-stack--s">
+                <summary>Ler outra vez mensagens já importadas</summary>
+                <p>Se numa importação anterior alguma mensagem foi ignorada por engano, pode voltar a ler a conversa a partir de um dia. O que já foi registado antes pode aparecer outra vez: nesse caso, carregue em «Ignorar».</p>
+                <TextField id="wa-desde" type="date" label="A partir do dia" value={since || defaultSince(loaded.messages)}
+                  min={loaded.messages[0]?.date} max={loaded.messages.at(-1)?.date} onChange={(e) => setSince(e.target.value)} />
+                <div>
+                  <Button variant="secondary" disabled={reading || !lastFile.current} onClick={() => void load(lastFile.current!, since || defaultSince(loaded.messages))}>
+                    {reading ? "A ler a conversa…" : "Ler outra vez desde este dia"}
+                  </Button>
+                </div>
+              </details>
+            ) : null}
           </section>
 
           {proposals.length ? (
@@ -505,4 +530,12 @@ function ProposalCard({ proposal: p, outcome, photos, cats, stock, onSave, onIgn
       </div>
     </article>
   );
+}
+
+/** A week before the last message, but not before the first one. */
+function defaultSince(messages: ChatMessage[]): string {
+  const first = messages[0]?.date ?? "";
+  const last = messages.at(-1)?.date ?? first;
+  const week = addDays(last, -7);
+  return week < first ? first : week;
 }
