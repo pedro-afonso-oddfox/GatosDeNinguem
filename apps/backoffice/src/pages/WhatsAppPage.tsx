@@ -59,10 +59,11 @@ export function WhatsAppPage({ initialFile }: { initialFile?: File }) {
   async function load(file: Blob) {
     setError(undefined); setFinished(undefined); setDone({}); setReading(true);
     try {
-      const { text, photos } = await readChatFile(file);
+      const current = await qc.fetchQuery({ queryKey: ["chat-ledger"], queryFn: () => api.chatLedger(), staleTime: 0 });
+      // Only the photos of messages not imported yet are opened: a big group's export has thousands.
+      const { text, photos } = await readChatFile(file, { photosWanted: (t) => new Set(newMessages(parseWhatsAppChat(t), current).fresh.flatMap((m) => m.attachments)) });
       const messages = parseWhatsAppChat(text);
       if (!messages.length) throw new Error("Este ficheiro não parece uma conversa exportada do WhatsApp. No grupo, use «Exportar conversa».");
-      const current = await qc.fetchQuery({ queryKey: ["chat-ledger"], queryFn: () => api.chatLedger(), staleTime: 0 });
       const { fresh, repeated } = newMessages(messages, current);
       setLoaded({ messages, photos, fresh, repeated });
       setAiReading(undefined);
