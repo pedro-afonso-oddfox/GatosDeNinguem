@@ -14,5 +14,5 @@ export { NextStep, ShareBar, ToggleButton } from "./components/Engagement";
 export { Modal, useModalHistory } from "./components/Modal";
 export { UiTextProvider, ptUiText, useUiText, type UiText } from "./components/UiText";
 export { MonthCalendar, addMonths, monthCells, type CalendarDay } from "./components/MonthCalendar";
-export { photoSrcSet, photoSizes, SIZES_CARD, SIZES_FULL } from "./photoSizes";
+export { photoSrcSet, photoSizes, photoFocus, SIZES_CARD, SIZES_FULL } from "./photoSizes";
 export { InstallApp, installWay, listenForInstallPrompt, runsInstalled, type InstallWay } from "./components/InstallApp";

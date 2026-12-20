@@ -173,6 +173,55 @@ body.bo-menu-open { overflow: hidden; }
 }
 .stock-artigo__min { display: block; }
 .stock-rapido { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-block: 0.75rem; }
+/* Fotografias: acrescentar várias, recortar e centrar */
+.photos__adjust { justify-self: start; gap: 0.5rem; }
+.photos__add { display: grid; justify-items: start; gap: 0.5rem; padding: var(--gn-space-m); border: 2px dashed var(--gn-line-strong, #b9b3ac); border-radius: var(--gn-radius); background: var(--gn-surface); }
+.photos__add--over { border-color: var(--gn-ink); background: var(--gn-accent-soft); }
+.photos__add .gn-btn { font-size: 1.05rem; min-height: 3.25rem; padding-inline: 1.25rem; }
+.photos__plus { font-size: 1.6rem; line-height: 1; font-weight: 500; margin-right: 0.15rem; }
+.photos__add-help { margin: 0; max-width: 40rem; }
+.photos__status { margin: 0; font-weight: 650; }
+.photo-editor__steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.photo-editor__step { width: 100%; min-height: 3.25rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; font: inherit; font-weight: 650; font-size: 1.05rem; border: 2px solid var(--gn-line); border-radius: var(--gn-radius); background: var(--gn-surface); color: var(--gn-ink); cursor: pointer; }
+.photo-editor__step span { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--gn-sand); }
+.photo-editor__step[aria-current="step"] { border-color: var(--gn-ink); background: var(--gn-ink); color: var(--gn-surface); }
+.photo-editor__step[aria-current="step"] span { background: var(--gn-accent); color: var(--gn-ink); }
+.photo-editor__help { margin: 0; font-size: 1.05rem; max-width: 42rem; }
+.photo-editor__label { margin: 0 0 0.4rem; font-weight: 650; }
+.photo-editor__shapes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.photo-editor__shape { min-height: 3rem; padding: 0 1rem; font: inherit; font-weight: 600; border: 2px solid var(--gn-line); border-radius: 999px; background: var(--gn-surface); color: var(--gn-ink); cursor: pointer; }
+.photo-editor__shape[aria-pressed="true"] { border-color: var(--gn-ink); background: var(--gn-ink); color: var(--gn-surface); }
+.photo-editor__frame { display: grid; place-items: center; padding: 1.6rem; background: #1d1b19; border-radius: var(--gn-radius); overflow: hidden; }
+.photo-editor__stage { position: relative; width: min(100%, calc(52vh * var(--r, 1.333))); max-height: 52vh; touch-action: none; user-select: none; -webkit-user-select: none; }
+.photo-editor__stage > img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.photo-editor__stage--focus { cursor: crosshair; }
+.photo-editor__crop { position: absolute; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.6); outline: 3px solid var(--gn-accent); cursor: move; touch-action: none; }
+.photo-editor__crop:focus-visible { outline: 4px solid #fff; }
+.photo-editor__grid { position: absolute; inset: 0; pointer-events: none; background:
+  linear-gradient(to right, transparent calc(33.33% - 1px), rgba(255,255,255,0.5) calc(33.33% - 1px) 33.33%, transparent 33.33% calc(66.66% - 1px), rgba(255,255,255,0.5) calc(66.66% - 1px) 66.66%, transparent 66.66%),
+  linear-gradient(to bottom, transparent calc(33.33% - 1px), rgba(255,255,255,0.5) calc(33.33% - 1px) 33.33%, transparent 33.33% calc(66.66% - 1px), rgba(255,255,255,0.5) calc(66.66% - 1px) 66.66%, transparent 66.66%); }
+.photo-editor__handle { position: absolute; width: 2.75rem; height: 2.75rem; margin: -1.375rem; border-radius: 50%; background: var(--gn-accent); border: 3px solid var(--gn-ink); box-shadow: 0 2px 6px rgba(0,0,0,0.4); touch-action: none; }
+.photo-editor__handle:focus-visible { outline: 4px solid #fff; }
+.photo-editor__handle--nw { left: 0; top: 0; cursor: nwse-resize; }
+.photo-editor__handle--ne { left: 100%; top: 0; cursor: nesw-resize; }
+.photo-editor__handle--sw { left: 0; top: 100%; cursor: nesw-resize; }
+.photo-editor__handle--se { left: 100%; top: 100%; cursor: nwse-resize; }
+.photo-editor__cropped { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.photo-editor__cropped img { position: absolute; max-width: none; display: block; }
+.photo-editor__focus { position: absolute; width: 3.5rem; height: 3.5rem; margin: -1.75rem; border-radius: 50%; border: 4px solid var(--gn-accent); box-shadow: 0 0 0 3px var(--gn-ink), inset 0 0 0 3px var(--gn-ink); background: radial-gradient(circle, var(--gn-accent) 0 0.35rem, transparent 0.4rem); pointer-events: auto; }
+.photo-editor__focus:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+.photo-editor__previews { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+.photo-editor__preview { margin: 0; display: grid; gap: 0.25rem; }
+.photo-editor__preview-box { position: relative; overflow: hidden; border-radius: var(--gn-radius-s); background: var(--gn-sand); }
+.photo-editor__preview figcaption { font-size: var(--gn-text-s); color: var(--gn-muted, #555); }
+.photo-editor__footer .gn-btn { min-height: 3.25rem; }
+.single-photo__img { display: block; width: 100%; max-width: 16rem; height: auto; border-radius: var(--gn-radius-s); }
+.photo-editor__stage--focus { overflow: hidden; }
+@media (min-width: 48rem) { .gn-modal:has(.photo-editor__frame) { width: min(60rem, calc(100% - 2rem)); } }
+.photos__adjust svg { margin-right: 0.5rem; flex: none; }
+.photo-editor__zoom { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.photo-editor__zoom .gn-btn { min-height: 3.25rem; font-size: 1.05rem; padding-inline: 1.1rem; }
+.photo-editor__zoom-sign { font-size: 1.5rem; line-height: 1; margin-right: 0.35rem; }
 
 /* Importar do WhatsApp / Partilhado */
 .wa-como summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }

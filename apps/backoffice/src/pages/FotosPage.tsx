@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { defaultCarouselSettings, type CarouselSettings } from "@gn/domain";
 import { AnimatedLogo, Button, Checkbox, Notice, TextField } from "@gn/ui";
 import { PhotoManager, type ManagedPhoto } from "../components/PhotoManager";
+import { GALLERY_PREVIEWS } from "../lib/previews";
 import { errorMessage, useApi } from "../lib/api";
 
 /** The full-width carousel of shelter photos on the home page. */
@@ -39,7 +40,7 @@ export function FotosPage() {
         ) : null}
       </section>
       <h2>Fotografias</h2>
-      <PhotoManager photos={draft} onChange={(photos) => { save.reset(); setDraft(photos); }} altFor={(n) => `Gatil Gatos de Ninguém, foto ${n}`} withCaption firstLabel="Primeira" />
+      <PhotoManager photos={draft} onChange={(photos) => { save.reset(); setDraft(photos); }} altFor={(n) => `Gatil Gatos de Ninguém, foto ${n}`} withCaption firstLabel="Primeira" previews={GALLERY_PREVIEWS} />
       {save.isError ? <Notice tone="error" title="Não foi guardado">{errorMessage(save.error)}</Notice> : null}
       {save.isSuccess ? <Notice tone="success" title="Guardado">A página inicial é atualizada em poucos segundos.</Notice> : null}
       <div><Button type="submit" disabled={save.isPending}>{save.isPending ? "A guardar…" : "Guardar fotos"}</Button></div>

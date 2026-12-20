@@ -19,3 +19,13 @@ export function photoSizes(src: string, sizes: string): { srcSet?: string; sizes
 /** Common widths: a card in the grid (one column on phones, up to four on wide screens), a photo across the page. */
 export const SIZES_CARD = "(min-width: 64rem) 22rem, (min-width: 40rem) 45vw, 92vw";
 export const SIZES_FULL = "100vw";
+
+/**
+ * Where a photo is cut when it is shown in another shape (a square card, a wide banner): around the point chosen in
+ * the back office (usually the cat's face), in % from the left and from the top. Spread on the <img>, like photoSizes.
+ */
+export function photoFocus(focus?: { x: number; y: number }): { style?: { objectPosition: string } } {
+  if (!focus) return {};
+  const pct = (n: number) => `${Math.round(Math.min(100, Math.max(0, n)) * 10) / 10}%`;
+  return { style: { objectPosition: `${pct(focus.x)} ${pct(focus.y)}` } };
+}

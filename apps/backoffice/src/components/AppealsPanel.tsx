@@ -17,7 +17,8 @@ import {
 import { Badge, Button, Checkbox, ChoiceList, Notice, TextArea, TextField } from "@gn/ui";
 import { errorMessage, useApi } from "../lib/api";
 import { addDays, dayLabel, lisbonDate, lisbonToUtc, timeLabel } from "../lib/dates";
-import { photoSrc, preparePhoto } from "../lib/photos";
+import { SinglePhoto, type AdjustedPhoto } from "./SinglePhoto";
+import { NEWS_PREVIEWS } from "../lib/previews";
 import { slugify } from "../lib/slug";
 
 const kinds = appealKindSchema.options;
@@ -113,14 +114,11 @@ function AppealForm({ post, onDone }: { post?: AppealPost; onDone: () => void })
   const [needs, setNeeds] = useState(a?.needs ?? "");
   const [when, setWhen] = useState(a?.when ?? "");
   const [chosen, setChosen] = useState<AppealAsk[]>(a?.asks ?? defaultAppealAsks["emergencia-veterinaria"]);
-  const [photo, setPhoto] = useState(post?.photo?.url);
+  const [photo, setPhoto] = useState<AdjustedPhoto | undefined>(post?.photo ? { url: post.photo.url, focus: post.photo.focus, original: post.photo.original, crop: post.photo.crop } : undefined);
   const [day, setDay] = useState(a ? lisbonDate(a.startsAt) : today);
   const [time, setTime] = useState(a ? timeLabel(a.startsAt) : "");
   const [every, setEvery] = useState(a ? String(a.everyDays) : "");
   const [until, setUntil] = useState(a ? (a.until ? lisbonDate(a.until) : "") : addDays(today, 14));
-  const [uploading, setUploading] = useState(false);
-  const [photoError, setPhotoError] = useState<string>();
-  const fileInput = useRef<HTMLInputElement>(null);
   const id = post ? `pedido-${post.id}` : "pedido-novo";
 
   // Until the manager types their own, the time and repeat period come from the trigger of this kind of request.
@@ -133,19 +131,6 @@ function AppealForm({ post, onDone }: { post?: AppealPost; onDone: () => void })
     if (!post) setChosen(defaultAppealAsks[k]);
   }
 
-  async function upload(files: FileList | null) {
-    const file = files?.[0];
-    if (!file) return;
-    setPhotoError(undefined);
-    setUploading(true);
-    try {
-      setPhoto((await api.uploadPhoto(await preparePhoto(file))).url);
-    } catch (err) {
-      setPhotoError(errorMessage(err));
-    } finally {
-      setUploading(false);
-    }
-  }
 
   const save = useMutation({
     mutationFn: async () => {
@@ -164,7 +149,7 @@ function AppealForm({ post, onDone }: { post?: AppealPost; onDone: () => void })
       };
       const fields = {
         title: title.trim(), summary: summary.trim(), body: body.trim() || summary.trim(), category: appealCategory[kind], cta: appealCta[kind], appeal,
-        photo: photo ? { url: photo, alt: title.trim() } : undefined,
+        photo: photo ? { ...photo, alt: title.trim() } : undefined,
       };
       if (post) return api.updatePost(post.id, fields);
       return api.createPost({ ...fields, slug: `${slugify(title)}-${day}`.slice(0, 80), publishedAt: new Date().toISOString(), seo: {} });
@@ -176,7 +161,7 @@ function AppealForm({ post, onDone }: { post?: AppealPost; onDone: () => void })
   });
 
   const cat = cats.data?.find((c) => c.id === catId);
-  const shownPhoto = photo ?? (kind === "emergencia-veterinaria" ? cat?.photos[0]?.url : undefined);
+  const shownPhoto = photo?.url ?? (kind === "emergencia-veterinaria" ? cat?.photos[0]?.url : undefined);
 
   return (
     <form className="gn-stack gn-stack--m bo-form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
@@ -200,16 +185,13 @@ function AppealForm({ post, onDone }: { post?: AppealPost; onDone: () => void })
       </fieldset>
       <TextArea id={`${id}-texto`} label="Mais detalhes para a notícia no site (opcional)" rows={5} value={body} onChange={(e) => setBody(e.target.value)} />
 
-      <div className="gn-stack gn-stack--s">
-        <p className="gn-field__label">Fotografia</p>
-        {shownPhoto ? <img src={photoSrc(shownPhoto)} alt="" style={{ maxWidth: "16rem", borderRadius: "0.75rem" }} /> : <p className="small muted">Sem fotografia só sai a publicação no Facebook. Com fotografia sai também na Instagram e nas stories.</p>}
-        {!photo && shownPhoto ? <p className="small muted">Usa a fotografia de {cat?.name}.</p> : null}
-        <div>
-          <input ref={fileInput} id={`${id}-foto`} className="gn-sr-only" type="file" accept="image/*" tabIndex={-1} aria-label="Fotografia do pedido" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
-          <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={uploading}>{uploading ? "A carregar…" : photo ? "Trocar fotografia" : "Carregar fotografia"}</Button>
-        </div>
-        {photoError ? <Notice tone="error" title="A fotografia não foi carregada">{photoError}</Notice> : null}
-      </div>
+      <SinglePhoto
+        label="Fotografia do pedido"
+        hint={photo ? undefined : shownPhoto ? `Sem fotografia nova, usa a fotografia de ${cat?.name}.` : "Sem fotografia só sai a publicação no Facebook. Com fotografia sai também na Instagram e nas stories."}
+        value={photo}
+        onChange={setPhoto}
+        previews={NEWS_PREVIEWS}
+      />
 
       <fieldset className="bo-fieldset">
         <legend>Nas redes sociais</legend>
@@ -222,7 +204,7 @@ function AppealForm({ post, onDone }: { post?: AppealPost; onDone: () => void })
 
       {save.isError ? <Notice tone="error" title="Não foi possível guardar">{errorMessage(save.error)}</Notice> : null}
       <div className="row-actions">
-        <Button type="submit" disabled={save.isPending || uploading}>{post ? "Guardar alterações" : "Criar pedido"}</Button>
+        <Button type="submit" disabled={save.isPending}>{post ? "Guardar alterações" : "Criar pedido"}</Button>
         <Button variant="quiet" onClick={onDone}>Cancelar</Button>
       </div>
     </form>

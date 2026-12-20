@@ -75,7 +75,7 @@ export type SponsorView = {
   payment?: Sponsorship["payment"];
   debit?: Pick<SponsorDebit, "status" | "lastPaymentAt" | "paidCents">;
   emailUpdates: NonNullable<Sponsorship["emailUpdates"]>;
-  cat: { id: string; slug: string; name: string; pronoun: "a" | "o"; status: Cat["status"]; photo?: { url: string; alt: string }; whereNow?: string };
+  cat: { id: string; slug: string; name: string; pronoun: "a" | "o"; status: Cat["status"]; photo?: { url: string; alt: string; focus?: { x: number; y: number } }; whereNow?: string };
   news: SponsorNewsItem[];
 };
 
@@ -91,7 +91,7 @@ export function sponsorView(s: Sponsorship, cat: Cat, care: CatCare | undefined,
     emailUpdates: s.emailUpdates ?? "todas",
     cat: {
       id: cat.id, slug: cat.slug, name: cat.name, pronoun: cat.sex === "femea" ? "a" : "o", status: cat.status,
-      photo: photo ? { url: photo.url, alt: photo.alt } : undefined,
+      photo: photo ? { url: photo.url, alt: photo.alt, focus: photo.focus } : undefined,
       whereNow: cat.status === "adotado" ? "Já tem família" : care ? (care.location.area === "fora" ? "Fora do gatil" : locationLabel(care.location)) : undefined,
     },
     news,

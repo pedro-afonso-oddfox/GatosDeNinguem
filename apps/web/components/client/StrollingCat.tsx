@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
-import { Button, photoSizes } from "@gn/ui";
+import { Button, photoFocus, photoSizes } from "@gn/ui";
 import { savingData } from "@/lib/poupanca";
 import { nextWalkIn, pickCat, STROLL_QUIET, type StrollState } from "@/lib/passeio";
 import { splitLang } from "@/lib/i18n/config";
@@ -228,7 +228,7 @@ export function StrollingCat({ cats, everySeconds }: { cats: NewCat[]; everySeco
     >
       {card !== "closed" ? (
         <div className="stroll__card" id={cardId} role="dialog" aria-label={t({ pt: `${name}, para adoção`, en: `${name}, for adoption`, es: `${name}, en adopción`, fr: `${name}, à l’adoption` })}>
-          <img className="stroll__photo" src={cat.photo.url} alt={cat.photo.alt} {...photoSizes(cat.photo.url, "20rem")} />
+          <img className="stroll__photo" src={cat.photo.url} alt={cat.photo.alt} {...photoSizes(cat.photo.url, "20rem")} {...photoFocus(cat.photo.focus)} />
           <div className="stroll__info">
             <p className="stroll__name">{name}</p>
             <p className="stroll__meta">{ageLabel(lang, cat.ageYears)} · {sexLabel[lang][cat.sex]}</p>

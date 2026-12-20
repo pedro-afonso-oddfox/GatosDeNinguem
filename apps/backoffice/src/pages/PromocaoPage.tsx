@@ -5,7 +5,8 @@ import { channelProblem, eventWhen, promotionChannelLabel, promotionChannels, pr
 import { Badge, Button, Checkbox, Notice, TextArea, TextField, type Tone } from "@gn/ui";
 import { errorMessage, useApi, type PromotionView } from "../lib/api";
 import { dayLabel, lisbonDate, lisbonToUtc, timeLabel } from "../lib/dates";
-import { photoSrc, preparePhoto } from "../lib/photos";
+import { SinglePhoto, type AdjustedPhoto } from "../components/SinglePhoto";
+import { SOCIAL_PREVIEWS } from "../lib/previews";
 import { AppealsPanel } from "../components/AppealsPanel";
 import { SocialRulesPanel } from "../components/SocialRulesPanel";
 
@@ -133,9 +134,8 @@ function PromotionEditor({ promotion: p, onDone }: { promotion: PromotionView; o
   const [every, setEvery] = useState(String(p.repeatEveryDays ?? 0));
   const end = promotionEnd(p);
   const [untilDay, setUntilDay] = useState(p.source === "evento" || !p.until ? "" : lisbonDate(p.until));
-  const [photoError, setPhotoError] = useState<string>();
-  const [uploading, setUploading] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
+  // Kept with its crop while this page is open, so the crop can be changed again.
+  const [photo, setPhoto] = useState<AdjustedPhoto | undefined>(p.imageUrl ? { url: p.imageUrl } : undefined);
   const id = `promo-${p.id}`;
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["promotions"] });
@@ -152,20 +152,6 @@ function PromotionEditor({ promotion: p, onDone }: { promotion: PromotionView; o
     onSuccess: async (_d, action) => { await refresh(); if (action !== "guardar") onDone(); },
   });
 
-  async function upload(files: FileList | null) {
-    const file = files?.[0];
-    if (!file) return;
-    setPhotoError(undefined);
-    setUploading(true);
-    try {
-      // Uploads are stored as JPG, which Instagram needs.
-      setImageUrl((await api.uploadPhoto(await preparePhoto(file))).url);
-    } catch (err) {
-      setPhotoError(errorMessage(err));
-    } finally {
-      setUploading(false);
-    }
-  }
 
   const toggle = (c: PromotionChannel, on: boolean) => setChannels((cs) => (on ? promotionChannels.filter((x) => x === c || cs.includes(x)) : cs.filter((x) => x !== c)));
   const blocking = channels.map((c) => [c, channelProblem({ imageUrl }, c)] as const).filter(([, why]) => why);
@@ -192,18 +178,17 @@ function PromotionEditor({ promotion: p, onDone }: { promotion: PromotionView; o
         ))}
       </fieldset>
 
-      <div className="gn-stack gn-stack--s">
-        <p className="gn-field__label">Fotografia</p>
-        {imageUrl ? <img src={photoSrc(imageUrl)} alt="" style={{ maxWidth: "16rem", borderRadius: "0.75rem" }} /> : <p className="small muted">Sem fotografia: só a publicação no Facebook e o email podem sair.</p>}
-        <p className="small muted">Uma fotografia ao alto fica melhor nas stories.</p>
-        {editable ? (
-          <div>
-            <input ref={fileInput} id={`${id}-foto`} className="gn-sr-only" type="file" accept="image/*" tabIndex={-1} onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
-            <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={uploading}>{uploading ? "A carregar…" : imageUrl ? "Trocar fotografia" : "Carregar fotografia"}</Button>
-          </div>
-        ) : null}
-        {photoError ? <Notice tone="error" title="A fotografia não foi carregada">{photoError}</Notice> : null}
-      </div>
+      {imageUrl || editable ? (
+        <SinglePhoto
+          label="Fotografia"
+          hint={imageUrl ? "Uma fotografia ao alto fica melhor nas stories." : "Sem fotografia: só a publicação no Facebook e o email podem sair. Uma fotografia ao alto fica melhor nas stories."}
+          value={photo}
+          onChange={(next) => { setPhoto(next); setImageUrl(next?.url); }}
+          previews={SOCIAL_PREVIEWS}
+          withFocus={false}
+          disabled={!editable}
+        />
+      ) : <p className="small muted">Sem fotografia: só a publicação no Facebook e o email podem sair.</p>}
 
       <TextArea id={`${id}-text`} label="Texto das publicações" hint="O mesmo texto vai para o Facebook e a Instagram. Na Instagram as ligações não se podem clicar." rows={10} value={text} onChange={(e) => setText(e.target.value)} recommended={{ min: 80, max: SOCIAL_TEXT_MAX }} />
       {channels.includes("email") ? (

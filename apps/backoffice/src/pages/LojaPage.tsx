@@ -6,6 +6,7 @@ import {
 } from "@gn/domain";
 import { Badge, Button, Checkbox, ChoiceList, Notice, StatTile, TextArea, TextField } from "@gn/ui";
 import { PhotoManager } from "../components/PhotoManager";
+import { PRODUCT_PREVIEWS } from "../lib/previews";
 import { errorMessage, useApi } from "../lib/api";
 import { photoSrc } from "../lib/photos";
 import { slugify } from "../lib/slug";
@@ -285,7 +286,7 @@ function ProductForm({ product, draft, onClose }: { product?: Product; draft?: D
         minDonationCents,
         costCents,
         donated: f.donated,
-        photos: f.photos.map((p) => ({ url: p.url, alt: p.alt.trim() })),
+        photos: f.photos.map(({ url, alt, focus, original, crop }) => ({ url, alt: alt.trim(), focus, original, crop })),
         variants: f.hasVariants ? f.variants.filter((v) => v.label.trim()).map((v) => ({ label: v.label.trim(), stock: Math.max(0, Math.round(Number(v.stock) || 0)) })) : [],
         stock: f.hasVariants ? 0 : Math.max(0, Math.round(Number(f.stock) || 0)),
         active: f.active,
@@ -303,7 +304,7 @@ function ProductForm({ product, draft, onClose }: { product?: Product; draft?: D
       <TextField id="a-nome" label="Nome" value={f.name} onChange={(e) => set("name", e.target.value)} hint={!product && f.name ? `Endereço: /loja/${slugify(f.name)}` : undefined} />
       <section className="gn-stack gn-stack--s" aria-labelledby="a-fotos">
         <h3 id="a-fotos">Fotografias</h3>
-        <PhotoManager photos={f.photos} onChange={(photos) => set("photos", photos)} altFor={(n) => `${f.name || "Artigo"}, foto ${n}`} />
+        <PhotoManager photos={f.photos} onChange={(photos) => set("photos", photos)} altFor={(n) => `${f.name || "Artigo"}, foto ${n}`} previews={PRODUCT_PREVIEWS} />
       </section>
       <ChoiceList name="a-categoria" legend="Categoria" value={f.category} onChange={(v) => set("category", v)} options={categoryOptions} />
       <TextArea id="a-descricao" label="Descrição" hint="Material, tamanho, quem fez. Uma ou duas frases chegam." rows={3} value={f.description} onChange={(e) => set("description", e.target.value)} />

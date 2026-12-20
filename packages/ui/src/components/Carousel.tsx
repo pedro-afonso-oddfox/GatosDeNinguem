@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useUiText } from "./UiText";
-import { photoSizes, SIZES_FULL } from "../photoSizes";
+import { photoFocus, photoSizes, SIZES_FULL } from "../photoSizes";
 
-export interface CarouselSlide { src: string; alt: string; caption?: string }
+export interface CarouselSlide { src: string; alt: string; caption?: string; /** The point kept in view (see photoFocus). */ focus?: { x: number; y: number } }
 
 interface CarouselProps {
   slides: CarouselSlide[];
@@ -89,8 +89,8 @@ export function Carousel({ slides, label, autoplay = false, intervalSeconds = 6,
         {slides.map((s, i) => (
           <li key={`${s.src}-${i}`} className={i === index ? "gn-carousel__slide is-active" : "gn-carousel__slide"} aria-roledescription={text.slide} aria-label={text.slideOf(i + 1, count)} aria-hidden={i !== index ? true : undefined}>
             {wanted.has(i)
-              ? <img src={s.src} alt={s.alt} loading={i === 0 ? "eager" : "lazy"} fetchPriority={hero && i === 0 ? "high" : undefined} {...photoSizes(s.src, SIZES_FULL)} />
-              : <noscript><img src={s.src} alt={s.alt} loading="lazy" /></noscript>}
+              ? <img src={s.src} alt={s.alt} loading={i === 0 ? "eager" : "lazy"} fetchPriority={hero && i === 0 ? "high" : undefined} {...photoSizes(s.src, SIZES_FULL)} {...photoFocus(s.focus)} />
+              : <noscript><img src={s.src} alt={s.alt} loading="lazy" {...photoFocus(s.focus)} /></noscript>}
             {s.caption ? <p className="gn-carousel__caption">{s.caption}</p> : null}
           </li>
         ))}
