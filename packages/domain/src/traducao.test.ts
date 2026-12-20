@@ -12,6 +12,12 @@ describe("automatic translation of the team's texts", () => {
     expect(Object.keys(jobs[0]!.fields)).toEqual(["summary", "story", "traits"]);
   });
 
+  it("translates a special temperament only while «Outro» is chosen", () => {
+    const special: Cat = { ...cat, energy: "outro", energyNote: "Desconfiado, só com quem conhece" };
+    expect(Object.keys(translationJobs(catTranslationSpec, special)[0]!.fields)).toContain("energyNote");
+    expect(Object.keys(translationJobs(catTranslationSpec, { ...special, energy: "calmo" })[0]!.fields)).not.toContain("energyNote");
+  });
+
   it("after a change, translates only what changed in Portuguese", () => {
     const translated = withTranslations(catTranslationSpec, cat, translationJobs(catTranslationSpec, cat).map((j) => ({ ...j, fields: { ...j.fields, summary: `${j.lang} summary` } })));
     const edited = { ...translated, story: "Uma história nova." };

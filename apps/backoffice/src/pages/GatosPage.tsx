@@ -86,6 +86,7 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
     ageYears: String(cat?.ageYears ?? 1),
     status: cat?.status ?? "a-recuperar",
     energy: cat?.energy ?? "equilibrado",
+    energyNote: cat?.energyNote ?? "",
     summary: cat?.summary ?? "",
     story: cat?.story ?? "",
     traits: cat?.traits?.join(", ") ?? "",
@@ -127,6 +128,8 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
     mutationFn: async () => {
       if (f.photos.length === 0) throw new Error("Adicione pelo menos uma fotografia.");
       if (f.photos.some((p) => p.alt.trim().length < 3)) throw new Error("Escreva uma descrição curta em cada fotografia.");
+      if (f.energy === "outro" && !f.energyNote.trim()) throw new Error("Descreva o feitio em «Outro feitio», ou escolha uma das outras opções.");
+      if (f.energy === "outro" && f.energyNote.trim().length > 120) throw new Error("O «Outro feitio» tem de ter no máximo 120 caracteres.");
       if (f.status === "adotado" && f.happyPhoto && !f.happyText.trim()) throw new Error("Escreva umas palavras sobre o final feliz, ou tire a fotografia da família.");
       const input: CatInput = {
         slug: saved?.slug ?? slugify(f.name),
@@ -135,6 +138,8 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
         ageYears: Number(f.ageYears),
         status: f.status,
         energy: f.energy,
+        // Kept only with "Outro", so switching back to a usual answer leaves nothing hidden behind.
+        energyNote: f.energy === "outro" ? f.energyNote.trim() : undefined,
         summary: f.summary,
         story: f.story,
         traits: f.traits.split(",").map((t) => t.trim()).filter(Boolean),
@@ -187,7 +192,10 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
         onChange={(e) => set("arrivedAt", e.target.value)}
       />
       <TextField id="c-age" label="Idade (anos)" hint="Use 0 para bebés com menos de 1 ano." type="number" inputMode="numeric" value={f.ageYears} onChange={(e) => set("ageYears", e.target.value)} />
-      <ChoiceList name="c-energy" legend="Feitio" value={f.energy} onChange={(v) => set("energy", v)} options={[{ value: "calmo", label: "Calmo" }, { value: "equilibrado", label: "Equilibrado" }, { value: "ativo", label: "Ativo e brincalhão" }]} />
+      <ChoiceList name="c-energy" legend="Feitio" value={f.energy} onChange={(v) => set("energy", v)} options={[{ value: "calmo", label: "Calmo" }, { value: "equilibrado", label: "Equilibrado" }, { value: "ativo", label: "Ativo e brincalhão" }, { value: "outro", label: "Outro (escrever)" }]} />
+      {f.energy === "outro" ? (
+        <TextField id="c-energy-note" label="Outro feitio" hint="Para casos especiais. Aparece no site em «Feitio». Por exemplo: desconfiado, só se aproxima de quem conhece." recommended={{ min: 3, max: 120 }} value={f.energyNote} onChange={(e) => set("energyNote", e.target.value)} />
+      ) : null}
       <TextArea id="c-summary" label="Resumo (uma frase)" hint="Aparece nos cartões e no Google." rows={2} value={f.summary} onChange={(e) => set("summary", e.target.value)} recommended={{ min: 50, max: 160 }} />
       <TextArea id="c-story" label="História" rows={5} value={f.story} onChange={(e) => set("story", e.target.value)} />
       <TextField id="c-traits" label="Características" hint="Separadas por vírgulas: meigo, curioso, gosta de colo" value={f.traits} onChange={(e) => set("traits", e.target.value)} />
@@ -216,6 +224,7 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
           { key: "summary", label: "Resumo" },
           { key: "story", label: "História", long: true },
           { key: "traits", label: "Características", list: true },
+          ...(f.energy === "outro" && f.energyNote ? [{ key: "energyNote", label: "Outro feitio" }] : []),
           ...(f.specialNeeds ? [{ key: "specialNeeds", label: "Cuidados especiais" }] : []),
           ...(f.happyText ? [{ key: "happyEndingText", label: "Final feliz", long: true }] : []),
         ]}

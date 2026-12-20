@@ -38,6 +38,11 @@ describe("matchCat", () => {
     expect(busy.score).toBeLessThan(free.score);
   });
 
+  it("neither rewards nor penalises a cat with a special temperament written by the team", () => {
+    const special: Cat = { ...base, energy: "outro", energyNote: "Desconfiado, só com quem conhece" };
+    expect(matchCat(special, quietHome).score).toBe(matchCat(base, quietHome).score);
+  });
+
   it("always explains itself in plain Portuguese", () => {
     for (const cat of seedCats) {
       const result = matchCat(cat, quietHome);
