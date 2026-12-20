@@ -68,10 +68,10 @@ export const confirmationTemplatesSchema = z.object(
 export type ConfirmationTemplates = z.infer<typeof confirmationTemplatesSchema>;
 
 const sign = {
-  pt: "Um abraço,\nA equipa Gatos de Ninguém\n\nEste email foi enviado automaticamente. Se quiser acrescentar alguma coisa, basta responder.",
-  en: "Warm wishes,\nThe Gatos de Ninguém team\n\nThis email was sent automatically. If you'd like to add anything, just reply.",
-  es: "Un abrazo,\nEl equipo de Gatos de Ninguém\n\nEste correo se ha enviado automáticamente. Si quiere añadir algo, basta con responder.",
-  fr: "Bien amicalement,\nL'équipe Gatos de Ninguém\n\nCet e-mail a été envoyé automatiquement. Pour ajouter quelque chose, il suffit de répondre.",
+  pt: "Um abraço,\nA equipa Gatos de Ninguém",
+  en: "Warm wishes,\nThe Gatos de Ninguém team",
+  es: "Un abrazo,\nEl equipo de Gatos de Ninguém",
+  fr: "Bien amicalement,\nL'équipe Gatos de Ninguém",
 } satisfies Record<ConfirmationLang, string>;
 
 const t = (subject: string, lines: string[], lang: ConfirmationLang): ConfirmationText => ({ subject, body: [...lines, "", sign[lang]].join("\n") });
@@ -147,4 +147,74 @@ export function confirmationEmail(templates: ConfirmationTemplates, kind: Confir
   if (!template.on) return undefined;
   const text = template[lang];
   return { subject: fillConfirmation(text.subject, values).replace(/\s+/g, " ").trim(), body: fillConfirmation(text.body, values).trim() };
+}
+
+// ----- The email as people see it: the site's look (white card, black ink, a touch of yellow), with a plain-text twin. -----
+
+const emailWords = {
+  pt: { button: "Conhecer os nossos gatos", auto: "Este email foi enviado automaticamente. Se quiser acrescentar alguma coisa, basta responder.", visits: "Visitas ao gatil só com marcação" },
+  en: { button: "Meet our cats", auto: "This email was sent automatically. If you'd like to add anything, just reply.", visits: "Shelter visits by appointment only" },
+  es: { button: "Conocer a nuestros gatos", auto: "Este correo se ha enviado automáticamente. Si quiere añadir algo, basta con responder.", visits: "Visitas al refugio solo con cita previa" },
+  fr: { button: "Découvrir nos chats", auto: "Cet e-mail a été envoyé automatiquement. Pour ajouter quelque chose, il suffit de répondre.", visits: "Visites du refuge uniquement sur rendez-vous" },
+} satisfies Record<ConfirmationLang, { button: string; auto: string; visits: string }>;
+
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/** The same colours and type as the site (packages/ui styles.css): ink #221e20, warm grey page, yellow "olhos de gato". */
+const ink = "#221e20", muted = "#6b6461", page = "#f5f3f1", accent = "#ffc83d";
+const font = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+/**
+ * Wraps a confirmation in the site's design. Table layout and inline styles, because that is what Gmail, Outlook and
+ * phone mail apps all show the same way. The logo is a PNG on the site (mail apps do not show SVG).
+ */
+export function confirmationHtml(text: ConfirmationText, lang: ConfirmationLang, siteUrl = "https://gatosdeninguem.pt"): string {
+  const site = siteUrl.replace(/\/$/, "");
+  const w = emailWords[lang];
+  const paragraphs = text.body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+    .map((p) => `<p style="margin:0 0 16px;font-family:${font};font-size:16px;line-height:1.6;color:${ink};">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
+    .join("\n");
+  const adopt = lang === "pt" ? `${site}/adotar` : `${site}/${lang}/adotar`;
+  const home = lang === "pt" ? site : `${site}/${lang}`;
+  return `<!DOCTYPE html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>${escapeHtml(text.subject)}</title>
+</head>
+<body style="margin:0;padding:0;background:${page};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(text.body.split("\n").find((l, i) => i > 0 && l.trim()) ?? "")}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${page};">
+<tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+<tr><td align="center" style="padding:0 0 24px;">
+<a href="${home}" style="text-decoration:none;"><img src="${site}/email/logo.png" width="180" alt="Gatos de Ninguém" style="display:block;width:180px;max-width:60%;height:auto;border:0;"></a>
+</td></tr>
+<tr><td style="background:#ffffff;border-radius:16px;padding:36px 32px 28px;box-shadow:0 1px 3px rgba(34,30,32,0.08);">
+<div style="width:40px;height:4px;background:${accent};border-radius:2px;margin:0 0 20px;font-size:0;line-height:0;">&nbsp;</div>
+<h1 style="margin:0 0 24px;font-family:${font};font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.01em;color:${ink};">${escapeHtml(text.subject)}</h1>
+${paragraphs}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 4px;"><tr>
+<td style="background:${ink};border-radius:999px;"><a href="${adopt}" style="display:inline-block;padding:13px 24px;font-family:${font};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:999px;">${escapeHtml(w.button)}</a></td>
+</tr></table>
+</td></tr>
+<tr><td align="center" style="padding:24px 16px 0;font-family:${font};font-size:13px;line-height:1.6;color:${muted};">
+${escapeHtml(w.auto)}<br><br>
+<strong style="color:${ink};">Associação Gatos de Ninguém</strong><br>
+Viana do Castelo · ${escapeHtml(w.visits)}<br>
+<a href="${home}" style="color:${ink};text-decoration:underline;">gatosdeninguem.pt</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+}
+
+/** The plain-text twin of the same email, for mail apps that do not show HTML. */
+export function confirmationPlainText(text: ConfirmationText, lang: ConfirmationLang, siteUrl = "https://gatosdeninguem.pt"): string {
+  const site = siteUrl.replace(/\/$/, "");
+  return `${text.body}\n\n—\n${emailWords[lang].auto}\nAssociação Gatos de Ninguém · ${site.replace(/^https?:\/\//, "")}`;
 }

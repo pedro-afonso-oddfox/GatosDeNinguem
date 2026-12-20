@@ -131,6 +131,8 @@ describe("automatic confirmation to the person who wrote", () => {
       expect.objectContaining({ replyTo: "gatosninguem@gmail.com", subject: "Recebemos a sua mensagem", text: expect.stringContaining("Olá Ana,") }),
     ]);
     expect(to("ana@example.pt")[0]!.text).toContain("sobre «Adoção»");
+    expect(to("ana@example.pt")[0]!.html).toContain("Recebemos a sua mensagem</h1>");
+    expect(to("ana@example.pt")[0]!.text).toContain("enviado automaticamente");
 
     await app!.inject({ method: "POST", url: "/adoptions/interest", payload: { name: "John Smith", phone: "912345678", email: "john@example.com", town: "Viana", consent: true, catSlug: cat.slug, lang: "en" } });
     expect(to("john@example.com")[0]).toMatchObject({ subject: `We've received your request to meet ${cat.name}` });

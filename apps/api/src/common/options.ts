@@ -83,7 +83,7 @@ export type PromotionMessage = {
 };
 export type PromotionPublisher = (message: PromotionMessage) => Promise<{ externalId?: string; detail?: string }>;
 
-export type OutgoingEmail = { to: string; cc?: string[]; replyTo?: string; subject: string; text: string; headers?: Record<string, string> };
+export type OutgoingEmail = { to: string; cc?: string[]; replyTo?: string; subject: string; text: string; /** Designed version; mail apps that cannot show it use `text`. */ html?: string; headers?: Record<string, string> };
 export type ContactRecipients = { to: string; cc?: string[] };
 export type PushNotification = { title: string; body: string; url: string; image?: string };
 

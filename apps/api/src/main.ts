@@ -174,7 +174,7 @@ function emailSender() {
       const res = await fetch("https://api.resend.com/emails/batch", {
         method: "POST",
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-        body: JSON.stringify(emails.slice(i, i + 100).map((e) => ({ from, to: [e.to], cc: e.cc, reply_to: e.replyTo, subject: e.subject, text: e.text, headers: e.headers }))),
+        body: JSON.stringify(emails.slice(i, i + 100).map((e) => ({ from, to: [e.to], cc: e.cc, reply_to: e.replyTo, subject: e.subject, text: e.text, html: e.html, headers: e.headers }))),
       });
       if (!res.ok) throw new Error(`${await resendError(res)}${i > 0 ? ` (já tinham saído ${i})` : ""}`);
     }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  confirmationEmail, confirmationKindLabel, confirmationKinds, confirmationLangLabel, confirmationLangs, confirmationPlaceholders, contactTopicLabels,
+  confirmationEmail, confirmationHtml, confirmationKindLabel, confirmationKinds, confirmationLangLabel, confirmationLangs, confirmationPlaceholders, contactTopicLabels,
   defaultConfirmationTemplates, type ConfirmationKind, type ConfirmationLang, type ConfirmationTemplates,
 } from "@gn/domain";
 import { Button, Checkbox, Notice, TextArea, TextField } from "@gn/ui";
@@ -80,10 +80,9 @@ function TemplateEditor({ kind, templates, translator }: { kind: ConfirmationKin
       <TextArea id={`${id}-${lang}-texto`} label="Texto do email" rows={9} value={text.body} onChange={(e) => change({ ...draft, [lang]: { ...text, body: e.target.value } })}
         hint={<>Palavras que mudam sozinhas: {Object.entries(confirmationPlaceholders).map(([k, v], i) => <span key={k}>{i ? "; " : ""}<code>{`{${k}}`}</code> é {v}</span>)}.</>} />
       {preview ? (
-        <div className="bo-confirmations__preview" aria-label="Como fica">
-          <p className="small muted">Como fica (exemplo com a Maria e o Tobias):</p>
-          <p><strong>{preview.subject}</strong></p>
-          <p className="bo-confirmations__text">{preview.body}</p>
+        <div className="bo-confirmations__preview">
+          <p className="small muted">Como fica o email (exemplo com a Maria e o Tobias):</p>
+          <iframe title="Como fica o email" className="bo-confirmations__frame" sandbox="" srcDoc={confirmationHtml(preview, lang)} />
         </div>
       ) : null}
       {save.isError ? <Notice tone="error" title="Não foi guardado">{errorMessage(save.error)}</Notice> : null}

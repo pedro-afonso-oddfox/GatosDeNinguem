@@ -30,3 +30,18 @@ describe("confirmation emails", () => {
     expect(confirmationEmail(all, "parceiro", "pt", { nome: "Rui" })?.body).toMatch(/^Olá Rui,/);
   });
 });
+
+describe("designed email", () => {
+  it("wraps the text in the site's look, escaping what people typed, with the logo and a localized button", async () => {
+    const { confirmationHtml, confirmationPlainText } = await import("./confirmacoes");
+    const html = confirmationHtml({ subject: "Olá <b>", body: "Olá Ana & Rui,\n\nLinha 1\nLinha 2" }, "fr", "https://exemplo.pt/");
+    expect(html).toContain('<html lang="fr">');
+    expect(html).toContain("Olá &lt;b&gt;");
+    expect(html).toContain("Olá Ana &amp; Rui,");
+    expect(html).toContain("Linha 1<br>Linha 2");
+    expect(html).toContain('src="https://exemplo.pt/email/logo.png"');
+    expect(html).toContain('href="https://exemplo.pt/fr/adotar"');
+    expect(html).toContain("Découvrir nos chats");
+    expect(confirmationPlainText({ subject: "x", body: "Olá" }, "pt")).toContain("Este email foi enviado automaticamente");
+  });
+});

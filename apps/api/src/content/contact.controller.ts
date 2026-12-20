@@ -1,6 +1,6 @@
 import { Body, ConflictException, Controller, Get, HttpCode, Inject, Logger, NotFoundException, Param, Post, Put, ServiceUnavailableException, UseGuards } from "@nestjs/common";
 import {
-  confirmationEmail, confirmationKinds, confirmationTemplatesSchema, contactMessageSchema, contactTopicLabels, contactTopics, confirmationLang,
+  confirmationEmail, confirmationHtml, confirmationKinds, confirmationPlainText, confirmationTemplatesSchema, contactMessageSchema, contactTopicLabels, contactTopics, confirmationLang,
   translationLangs, type ConfirmationKind, type ConfirmationTemplates, type ContactMessage,
 } from "@gn/domain";
 import { API_OPTIONS, type ApiOptions, type ContactRecipients, type OutgoingEmail } from "../common/options";
@@ -121,7 +121,7 @@ export class ConfirmationsController {
     const text = confirmationEmail(await this.options.repository.getConfirmationTemplates(), kind as ConfirmationKind, lang, exampleValues(lang));
     if (!text) throw new ConflictException("Este email está desligado. Ligue-o para enviar um exemplo.");
     try {
-      await this.options.sendEmail([{ to: r.to, subject: `[Exemplo] ${text.subject}`, text: text.body }]);
+      await this.options.sendEmail([{ to: r.to, subject: `[Exemplo] ${text.subject}`, text: confirmationPlainText(text, lang, this.options.siteUrl), html: confirmationHtml(text, lang, this.options.siteUrl) }]);
     } catch (err) {
       throw new ServiceUnavailableException(`O email não saiu. ${(err as Error).message}`);
     }

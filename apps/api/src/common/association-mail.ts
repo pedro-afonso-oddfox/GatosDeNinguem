@@ -1,4 +1,4 @@
-import { confirmationCatFallback, confirmationEmail, confirmationLang, firstName, type ConfirmationKind, type ConfirmationValues } from "@gn/domain";
+import { confirmationCatFallback, confirmationEmail, confirmationHtml, confirmationPlainText, confirmationLang, firstName, type ConfirmationKind, type ConfirmationValues } from "@gn/domain";
 import type { ApiOptions, ContactRecipients, OutgoingEmail } from "./options";
 
 /** Where messages for the association go when CONTACT_EMAIL_TO is not set. */
@@ -93,7 +93,7 @@ export async function confirmRequester(options: ApiOptions, kind: ConfirmationKi
       return;
     }
     const recipients = options.contactRecipients ?? DEFAULT_CONTACT_RECIPIENTS;
-    await options.sendEmail([{ to, replyTo: recipients.to, subject: text.subject, text: text.body }]);
+    await options.sendEmail([{ to, replyTo: recipients.to, subject: text.subject, text: confirmationPlainText(text, lang, options.siteUrl), html: confirmationHtml(text, lang, options.siteUrl) }]);
   } catch (err) {
     console.error(`[email] Falhou a confirmação "${kind}" para ${to}: ${(err as Error).message}`);
   }

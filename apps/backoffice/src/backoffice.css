@@ -255,5 +255,5 @@ body.bo-menu-open { overflow: hidden; }
 .bo-confirmations__head[aria-expanded="true"]::after { content: "Fechar"; }
 .bo-confirmations__body { padding: 0 1rem 1rem; }
 .bo-confirmations__langs, .bo-confirmations__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.bo-confirmations__preview { background: #f6f4f1; border-radius: .5rem; padding: .75rem 1rem; }
-.bo-confirmations__text { white-space: pre-line; margin: 0; }
+.bo-confirmations__preview { display: grid; gap: .4rem; }
+.bo-confirmations__frame { width: 100%; height: 40rem; border: 0; border-radius: .75rem; background: #f5f3f1; }
