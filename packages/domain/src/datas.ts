@@ -11,6 +11,8 @@ const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: 
 /** Accepts a full ISO date-time or a plain day ("2024-03-15", read as that day in Lisbon). */
 const toDate = (iso: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00Z` : iso);
 const dayKey = (d: Date) => dayKeyFormat.format(d);
+/** The calendar day in Lisbon, "AAAA-MM-DD", of a moment (now by default): what a date field shows. */
+export const lisbonDay = (iso?: string) => dayKey(iso ? toDate(iso) : new Date());
 /** Whole calendar days between two moments, counted in Lisbon. */
 const daysBetween = (from: Date, to: Date) => Math.round((Date.parse(`${dayKey(to)}T00:00:00Z`) - Date.parse(`${dayKey(from)}T00:00:00Z`)) / dayMs);
 

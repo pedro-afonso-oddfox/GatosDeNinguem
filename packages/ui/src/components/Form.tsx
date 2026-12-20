@@ -25,7 +25,7 @@ function Counter({ id, length, recommended }: { id: string; length: number; reco
 
 export function TextField({
   id, label, hint, error, recommended, value, onChange, type = "text", ...rest
-}: FieldBase & { value: string; onChange: (e: ChangeEvent<HTMLInputElement>) => void; type?: string; required?: boolean; placeholder?: string; autoComplete?: string; inputMode?: "text" | "numeric" | "tel" | "email" | "url" }) {
+}: FieldBase & { value: string; onChange: (e: ChangeEvent<HTMLInputElement>) => void; type?: string; required?: boolean; placeholder?: string; autoComplete?: string; inputMode?: "text" | "numeric" | "tel" | "email" | "url"; min?: string; max?: string }) {
   return (
     <div className={cx("gn-field", !!error && "gn-field--error")}>
       <label htmlFor={id} className="gn-field__label">{label}</label>
