@@ -233,7 +233,7 @@ const options = {
   uploadDir: process.env.UPLOAD_DIR,
   // Render sets RENDER_EXTERNAL_URL to the service's public https address.
   publicUrl: process.env.PUBLIC_API_URL ?? process.env.RENDER_EXTERNAL_URL,
-  managementUrl: process.env.MANAGEMENT_APP_URL ?? "https://gestao.gatosdeninguem.pt",
+  managementUrl: process.env.MANAGEMENT_APP_URL ?? "https://gatosdeninguem.pt/admin",
   siteUrl: process.env.PUBLIC_SITE_URL,
   promotionPublishers: promotionPublishers(),
   sendEmail: emailSender(),

@@ -31,7 +31,7 @@ export function SideMenu({ groups, currentPath, counts = {}, onLogout }: {
 
   const brand = (
     <a className="bo-side__brand" href="/">
-      <img className="bo-logo" src="/logo.svg" alt="Gatos de Ninguém" width={54} height={56} />
+      <img className="bo-logo" src={`${import.meta.env.BASE_URL}logo.svg`} alt="Gatos de Ninguém" width={54} height={56} />
       <span className="bo-brand-label">Gestão</span>
     </a>
   );

@@ -1,9 +1,9 @@
-# The real site on Render (paid plans, about $20/month): public site, back office, API and Postgres.
+# The real site on Render (paid plans, about $20/month): public site with the management app, API and Postgres.
 # Set up once with New → Blueprint on render.com, then point the domain at it (docs/DEPLOY.md).
 # After that every merge to main redeploys, once the GitHub checks have passed.
 #
 #   site         https://gatosdeninguem.pt          (www redirects to it)
-#   back office  https://gestao.gatosdeninguem.pt
+#   gestão       https://gatosdeninguem.pt/admin    (the back office, built and served with the site)
 #   API          https://api.gatosdeninguem.pt
 #
 # The services also reach each other at their .onrender.com addresses, which work before and after the
@@ -56,7 +56,7 @@ services:
       - key: CLIENT_IP_HEADER
         value: true-client-ip
       - key: CORS_ORIGINS
-        value: https://gestao.gatosdeninguem.pt,https://gatosdeninguem-gestao.onrender.com
+        value: https://gatosdeninguem.pt,https://www.gatosdeninguem.pt,https://gatosdeninguem-site.onrender.com
       - key: WEB_REVALIDATE_URL
         value: https://gatosdeninguem-site.onrender.com/api/revalidate
       # Photos are kept in Postgres, so the database backups include them.
@@ -78,6 +78,9 @@ services:
       # Event promotion (docs/promocao-eventos.md). Links in posts and emails point to the site.
       - key: PUBLIC_SITE_URL
         value: https://gatosdeninguem.pt
+      # Where alert notifications open the cat in the management app.
+      - key: MANAGEMENT_APP_URL
+        value: https://gatosdeninguem.pt/admin
       # Uploaded photos and unsubscribe links use the API's .onrender.com address (RENDER_EXTERNAL_URL),
       # so photos added before the domain points here keep working.
       - key: UNSUBSCRIBE_SECRET
@@ -144,50 +147,11 @@ services:
       # The real site: search engines may index it.
       - key: ALLOW_INDEXING
         value: "true"
-
-  - type: web
-    name: gatosdeninguem-gestao
-    runtime: static
-    autoDeployTrigger: checksPass
-    buildCommand: scripts/deploy/render-build.sh backoffice
-    staticPublishPath: apps/backoffice/dist
-    domains:
-      - gestao.gatosdeninguem.pt
-    routes:
-      # The back office is a single-page app: every address loads index.html.
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    headers:
-      - path: /*
-        name: X-Robots-Tag
-        value: noindex, nofollow
-      # The back office holds the password in the browser, so it may only run its own code and talk to the API.
-      - path: /*
-        name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.gatosdeninguem.pt https://gatosdeninguem-api.onrender.com https://gatosdeninguem.pt https://gatosdeninguem-site.onrender.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
-      - path: /*
-        name: X-Frame-Options
-        value: DENY
-      - path: /*
-        name: X-Content-Type-Options
-        value: nosniff
-      - path: /*
-        name: Referrer-Policy
-        value: no-referrer
-      - path: /*
-        name: Strict-Transport-Security
-        value: max-age=63072000; includeSubDomains
-      - path: /*
-        name: Permissions-Policy
-        value: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-      - path: /*
-        name: Cross-Origin-Opener-Policy
-        value: same-origin
-    envVars:
-      - key: NODE_VERSION
-        value: "22"
+      # The management app (apps/backoffice) is built with the site and served at https://gatosdeninguem.pt/admin.
       - key: VITE_API_URL
         value: https://gatosdeninguem-api.onrender.com
       - key: VITE_SITE_URL
         value: https://gatosdeninguem.pt
+      # Extra API address the management app may talk to (its Content-Security-Policy), besides API_URL.
+      - key: API_PUBLIC_URL
+        value: https://api.gatosdeninguem.pt

@@ -1,7 +1,11 @@
 // Back office as an installed app. Keeps only the app itself (page, scripts, styles, icons) so it opens
 // without network; never stores anything from the API, which holds people's data.
+// Works wherever the app is served: "/" (its own address) or "/admin/" (on the site's domain).
 const CACHE = "gestao-v1";
-const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/logo.svg"];
+const BASE = new URL("./", self.location).pathname; // "/" or "/admin/"
+const HOME = BASE === "/" ? "/" : BASE.slice(0, -1); // "/" or "/admin"
+const ASSETS = `${BASE}assets/`;
+const SHELL = [HOME, `${BASE}manifest.webmanifest`, `${BASE}icon-192.png`, `${BASE}logo.svg`];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -23,13 +27,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(req).then((res) => {
       if (res.ok) event.waitUntil(keepPage(res.clone()));
       return res;
-    }).catch(() => caches.match("/")));
+    }).catch(() => caches.match(HOME)));
     return;
   }
 
-  // Built files have their content in the name (/assets/index-3f9a.js), so a stored copy is never stale.
+  // Built files have their content in the name (assets/index-3f9a.js), so a stored copy is never stale.
   event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-    if (res.ok && url.pathname.startsWith("/assets/")) {
+    if (res.ok && url.pathname.startsWith(ASSETS)) {
       const copy = res.clone();
       caches.open(CACHE).then((c) => c.put(req, copy));
     }
@@ -41,11 +45,11 @@ self.addEventListener("fetch", (event) => {
 async function keepPage(res) {
   const html = await res.clone().text();
   const cache = await caches.open(CACHE);
-  await cache.put("/", res);
-  const used = new Set(html.match(/\/assets\/[^"' )]+/g) || []);
+  await cache.put(HOME, res);
+  const used = new Set(html.match(/\/[a-z/]*assets\/[^"' )]+/g) || []);
   for (const req of await cache.keys()) {
     const path = new URL(req.url).pathname;
-    if (path.startsWith("/assets/") && !used.has(path)) await cache.delete(req);
+    if (path.startsWith(ASSETS) && !used.has(path)) await cache.delete(req);
   }
 }
 
@@ -55,20 +59,20 @@ self.addEventListener("push", (event) => {
   try { data = event.data ? event.data.json() : {}; } catch { /* not JSON */ }
   event.waitUntil(self.registration.showNotification(data.title || "Gatil", {
     body: data.body || "",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon: `${BASE}icon-192.png`,
+    badge: `${BASE}icon-192.png`,
     image: data.image,
     lang: "pt-PT",
     tag: data.url,
     renotify: true,
     requireInteraction: /Urgente/.test(data.title || ""),
-    data: { url: data.url || "/cuidados" },
+    data: { url: data.url || `${BASE}cuidados` },
   }));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "/cuidados";
+  const url = (event.notification.data && event.notification.data.url) || `${BASE}cuidados`;
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
     for (const c of list) if ("navigate" in c && "focus" in c) return c.navigate(url).then((w) => (w || c).focus());
     return self.clients.openWindow(url);
