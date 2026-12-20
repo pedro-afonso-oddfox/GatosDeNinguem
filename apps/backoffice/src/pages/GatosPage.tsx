@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ageLabel, formatDate, formatMonthYear, statusLabel, type CatStatus, type InstagramDraft } from "@gn/domain";
 import { Badge, Button, Checkbox, ChoiceList, Notice, TextArea, TextField } from "@gn/ui";
@@ -76,10 +76,17 @@ function fromDraft(d: InstagramDraft) {
   };
 }
 
-function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramDraft; onClose: () => void }) {
+/**
+ * The form for a cat. Besides editing, it can start from an Instagram draft, or from anything else that already
+ * knows a few things about a new cat (`prefill`, e.g. a WhatsApp message), with a note on where it came from.
+ */
+export function CatForm({ cat: saved, draft, prefill, origin, onClose, onSaved }: {
+  cat?: Cat; draft?: InstagramDraft; prefill?: Partial<Cat>; origin?: { title: string; notice: ReactNode };
+  onClose: () => void; onSaved?: (cat: Cat) => void | Promise<void>;
+}) {
   const api = useApi();
   const qc = useQueryClient();
-  const cat: Partial<Cat> | undefined = saved ?? (draft ? fromDraft(draft) : undefined);
+  const cat: Partial<Cat> | undefined = saved ?? (draft ? fromDraft(draft) : prefill);
   const [f, setF] = useState({
     name: cat?.name ?? "",
     sex: cat?.sex ?? "femea",
@@ -164,9 +171,10 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
       if (draft) await api.closeInstagramDraft(draft.id).catch(() => undefined);
       return created;
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await qc.invalidateQueries({ queryKey: ["cats"] });
       if (draft) await qc.invalidateQueries({ queryKey: ["instagram"] });
+      await onSaved?.(result);
       onClose();
     },
   });
@@ -174,8 +182,8 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
   return (
     <form className="gn-stack gn-stack--m" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <div><Button variant="quiet" onClick={onClose}>← Voltar</Button></div>
-      <h1>{saved ? `Editar ${saved.name}` : draft ? "Novo gato do Instagram" : "Novo gato"}</h1>
-      {draft ? <DraftNotice draft={draft} /> : null}
+      <h1>{saved ? `Editar ${saved.name}` : draft ? "Novo gato do Instagram" : origin?.title ?? "Novo gato"}</h1>
+      {draft ? <DraftNotice draft={draft} /> : origin && !saved ? origin.notice : null}
       <TextField id="c-name" label="Nome" value={f.name} onChange={(e) => set("name", e.target.value)} hint={!saved && f.name ? `Endereço: /adotar/${slugify(f.name)}` : undefined} />
       <section className="gn-stack gn-stack--s" aria-labelledby="c-photos">
         <h2 id="c-photos">Fotografias</h2>

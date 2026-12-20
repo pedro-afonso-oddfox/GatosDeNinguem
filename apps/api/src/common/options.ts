@@ -5,6 +5,7 @@ import type { SponsorDebitProvider } from "../padrinhos/debit";
 import type { PatinhasRepository } from "../patinhas/repository";
 import type { Translator } from "../traducao/translator";
 import type { InstagramSource } from "../instagram/source";
+import type { ChatReader } from "../whatsapp/chat-reader";
 
 export type ApiOptions = {
   repository: ContentRepository;
@@ -34,6 +35,8 @@ export type ApiOptions = {
   sendSponsorEmail?: (to: { email: string; name: string }, message: { subject: string; text: string }) => Promise<void>;
   /** Translates what the team writes into English, Spanish and French when it is saved (DeepL). Without it, texts stay in Portuguese. */
   translator?: Translator;
+  /** Reads the team's WhatsApp messages with AI (Claude) and proposes records. Without it, the import uses a simple word search. */
+  chatReader?: ChatReader;
   /** Public address of the site, used in links in promotions and emails (default: https://gatosdeninguem.pt). */
   siteUrl?: string;
   /** The management app (back office), where notifications about the gatil open. */

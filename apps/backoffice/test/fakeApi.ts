@@ -68,6 +68,9 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
     ...fakeStock(now),
     chatLedger: vi.fn(async () => structuredClone(chatLedger)),
     markChat: vi.fn(async (u) => { chatLedger = mergeChatLedger(chatLedger, u, now, session.name); return structuredClone(chatLedger); }),
+    // No AI key in tests unless a test sets it up: the import uses the word search.
+    chatAi: vi.fn(async () => ({ on: false, provider: null })),
+    readChat: vi.fn(async () => ({ items: [] })),
     instagram: async () => ({ configured: true, ...structuredClone(instagram) }),
     checkInstagram: vi.fn(async () => {
       const drafts = draftsFromPosts(instagramPosts, instagram, cats);
@@ -108,7 +111,7 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
     deleteChallenge: async (cid) => { challenges = challenges.filter((c) => c.id !== cid); },
     updatePartner: vi.fn(async (pid, changes) => { partners = partners.map((p) => (p.id === pid ? { ...p, ...changes } : p)); return partners.find((p) => p.id === pid)!; }),
     shifts: async ({ from, to }) => shifts.filter((s) => s.endsAt >= from && s.startsAt <= to),
-    createShift: async (input) => { const s = { ...input, id: id(), signups: [] }; shifts.push(s); return s; },
+    createShift: vi.fn(async (input) => { const s = { ...input, id: id(), signups: [] }; shifts.push(s); return s; }),
     createWeekly: async (rule) => { const created = expandWeeklyRule(rule, "serie", id); shifts.push(...created); return { created: created.length }; },
     deleteShift: async (sid) => { shifts = shifts.filter((s) => s.id !== sid); },
     addSignUp: async (sid, v) => {
@@ -138,7 +141,7 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
     }),
     cats: async () => cats,
     createCat: async (input) => { const c = { ...input, id: id(), updatedAt: now.toISOString() }; cats = [...cats, c]; return c; },
-    updateCat: async (cid, changes) => { cats = cats.map((c) => (c.id === cid ? { ...c, ...changes } : c)); return cats.find((c) => c.id === cid)!; },
+    updateCat: vi.fn(async (cid, changes) => { cats = cats.map((c) => (c.id === cid ? { ...c, ...changes } : c)); return cats.find((c) => c.id === cid)!; }),
     posts: async () => posts,
     createPost: vi.fn(async (input) => { const post = { ...input, id: id(), updatedAt: now.toISOString() }; posts = [post, ...posts]; return post; }),
     updatePost: vi.fn(async (pid, changes) => { posts = posts.map((p) => (p.id === pid ? { ...p, ...changes } : p)); return posts.find((p) => p.id === pid)!; }),

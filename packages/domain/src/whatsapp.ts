@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { shelterAreaLabel, type NoteUrgency, type ShelterArea } from "./cuidados";
+import { shelterAreaLabel, shelterAreas, type NoteUrgency, type ShelterArea } from "./cuidados";
+import type { AppealKind, CatStatus } from "./content";
+import type { ShiftType } from "./escalas";
 
 /**
  * Bringing what the team says in its WhatsApp group into the management app.
@@ -102,7 +104,19 @@ export function parseWhatsAppChat(file: string): ChatMessage[] {
 
 // ---------- what a message is about ----------
 
-export type ProposalKind = "nota" | "local" | "stock";
+export const proposalKinds = ["nota", "local", "stock", "consulta", "medicacao", "adocao", "turno", "gato-novo", "pedido-ajuda"] as const;
+export type ProposalKind = (typeof proposalKinds)[number];
+export const proposalKindLabel: Record<ProposalKind, string> = {
+  nota: "Comentário na ficha",
+  local: "Mudança de sítio",
+  stock: "Stock",
+  consulta: "Consulta no veterinário",
+  medicacao: "Medicação",
+  adocao: "Adoção",
+  turno: "Turno",
+  "gato-novo": "Gato novo",
+  "pedido-ajuda": "Pedido de ajuda",
+};
 
 export type ChatProposal = {
   /** The message's key plus what it proposes, so two proposals from one message are told apart. */
@@ -122,6 +136,20 @@ export type ChatProposal = {
   count?: number;
   /** Plain words on why it was picked, shown next to the proposal. */
   why: string;
+  /** Who suggested it: the AI that reads the conversation, or the simple word search used without it. */
+  source?: "ia" | "palavras";
+  /** A vet appointment: day and time in Lisbon, as far as the message says. */
+  appointment?: { date?: string; time?: string; clinic?: string; reason?: string };
+  /** A treatment the vet prescribed. */
+  medication?: { name?: string; dose?: string; times: string[]; days?: number; withFood: boolean; instructions?: string; startDate: string };
+  /** The cat was reserved, adopted, or is back up for adoption. */
+  adoption?: { status: Extract<CatStatus, "para-adocao" | "reservado" | "adotado"> };
+  /** A slot people can sign up for in Escalas. */
+  shift?: { type: ShiftType; title: string; date?: string; start?: string; end?: string; people: number; place?: string };
+  /** A cat the team does not have in the management app yet. */
+  newCat?: { name?: string; sex?: "macho" | "femea"; ageYears?: number; summary?: string };
+  /** A help request for the site and social networks. */
+  appeal?: { kind: AppealKind; title?: string; summary?: string; needs?: string; when?: string };
 };
 
 export type ChatContext = {
@@ -150,7 +178,7 @@ function stockWords(name: string): string[] {
 
 const AREA_WORDS: [ShelterArea, string][] = [["paquito", "paquito"], ["caramelo", "caramelo"], ["carlota", "carlota"], ["colonia", "colonia"]];
 
-function fromTeam(author: string, team: string[]) {
+export function fromTeam(author: string, team: string[]) {
   const a = plain(author);
   const digits = author.replace(/\D/g, "");
   return team.some((t) => {
@@ -185,14 +213,14 @@ export function proposeUpdates(messages: ChatMessage[], ctx: ChatContext): ChatP
       const area = AREA_WORDS.find(([, w]) => word(t, w))?.[0];
       const moved = !!area && has(t, MOVE);
       if (moved) {
-        out.push({ id: `${m.key}:local:${c.id}`, message: m, kind: "local", catId: c.id, catName: c.name, area: area!, inCage: /\bjaula\b/.test(t), why: `Fala de mudar ${c.name} para ${shelterAreaLabel[area]}.` });
+        out.push({ id: `${m.key}:local:${c.id}`, source: "palavras", message: m, kind: "local", catId: c.id, catName: c.name, area: area!, inCage: /\bjaula\b/.test(t), why: `Fala de mudar ${c.name} para ${shelterAreaLabel[area]}.` });
       }
       const sick = has(t, HEALTH);
       const care = has(t, CARE) || word(t, "dei") || word(t, "demos");
       // A move already says it all, unless the cat is also unwell.
       if (moved ? sick || has(t, URGENT) : sick || care || has(t, URGENT) || !area) {
         out.push({
-          id: `${m.key}:nota:${c.id}`, message: m, kind: "nota", catId: c.id, catName: c.name,
+          id: `${m.key}:nota:${c.id}`, source: "palavras", message: m, kind: "nota", catId: c.id, catName: c.name,
           urgency: sick || has(t, URGENT) ? "importante" : "normal",
           why: has(t, URGENT) ? `Parece urgente sobre ${c.name}.` : sick ? `Fala da saúde de ${c.name}.` : care ? `Fala de cuidados a ${c.name}.` : `Fala de ${c.name}.`,
         });
@@ -204,7 +232,7 @@ export function proposeUpdates(messages: ChatMessage[], ctx: ChatContext): ChatP
     if (empty || has(t, LOW)) {
       for (const s of ctx.stock) {
         if (!stockWords(s.name).some((w) => t.includes(w))) continue;
-        out.push({ id: `${m.key}:stock:${s.id}`, message: m, kind: "stock", stockItemId: s.id, stockName: s.name, count: empty ? 0 : Math.max(0, s.minimum - 1), why: empty ? `Diz que acabou: ${s.name}.` : `Diz que está a acabar: ${s.name}.` });
+        out.push({ id: `${m.key}:stock:${s.id}`, source: "palavras", message: m, kind: "stock", stockItemId: s.id, stockName: s.name, count: empty ? 0 : Math.max(0, s.minimum - 1), why: empty ? `Diz que acabou: ${s.name}.` : `Diz que está a acabar: ${s.name}.` });
       }
     }
   }
@@ -264,4 +292,181 @@ export function finishingKeys(messages: ChatMessage[]): { upTo?: string; keys: s
   if (!messages.length) return { keys: [] };
   const upTo = messages.map(messageMoment).sort().at(-1)!;
   return { upTo, keys: messages.filter((m) => messageMoment(m) === upTo).map((m) => m.key) };
+}
+
+// ---------- reading the conversation with AI ----------
+
+/**
+ * With an AI key on the API, the new messages are read by a language model (Claude) instead of the word search
+ * above: it understands "a Estrela tem consulta na Clinicão quinta às 15h" or "o Tobias vai para casa da Rita no
+ * sábado". It only proposes; a gestor still confirms each update, as before.
+ *
+ * Less personal data leaves the app than the export holds: authors become "Pessoa 1, 2…", and phone numbers and
+ * emails written in the messages are hidden. The gestor still sees the original message next to each proposal.
+ */
+
+const KEY = /^[0-9a-f]{16}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** At most this many messages go in one request to the API (one AI call), so each one answers in under a minute. */
+export const CHAT_READ_BATCH = 120;
+
+export const chatReadRequestSchema = z.object({
+  /** Today in Lisbon, so "amanhã" in a message from today means tomorrow. */
+  today: z.string().regex(DAY),
+  messages: z
+    .array(z.object({
+      key: z.string().regex(KEY),
+      date: z.string().regex(DAY),
+      time: z.string().regex(HOUR),
+      /** Already replaced by "Pessoa 1, 2…". */
+      author: z.string().min(1).max(40),
+      text: z.string().max(2000),
+      photos: z.number().int().min(0).max(30).default(0),
+    }))
+    .min(1)
+    .max(CHAT_READ_BATCH),
+});
+export type ChatReadRequest = z.infer<typeof chatReadRequestSchema>;
+
+const PHONE = /(?:\+|00)?\d[\d\s.-]{7,}\d/g;
+const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
+
+/** Hides phone numbers and emails written in a message. */
+export const maskContacts = (text: string) => text.replace(EMAIL, "[email]").replace(PHONE, "[telefone]");
+
+/** What goes to the AI: pseudonymous authors, no contacts, no files, only messages with words. */
+export function chatReadRequests(messages: ChatMessage[], today: string): ChatReadRequest[] {
+  const people = new Map<string, string>();
+  const who = (author: string) => {
+    if (!people.has(author)) people.set(author, `Pessoa ${people.size + 1}`);
+    return people.get(author)!;
+  };
+  const items = messages.map((m, i) => {
+    // A photo sent on its own just after a message belongs to it.
+    let photos = m.attachments.length;
+    for (let j = i + 1; j < messages.length && !messages[j]!.text && messages[j]!.author === m.author; j++) photos += messages[j]!.attachments.length;
+    return { m, photos };
+  }).filter(({ m }) => m.text.trim().length > 0);
+  const out: ChatReadRequest[] = [];
+  for (let i = 0; i < items.length; i += CHAT_READ_BATCH) {
+    out.push({
+      today,
+      messages: items.slice(i, i + CHAT_READ_BATCH).map(({ m, photos }) => ({ key: m.key, date: m.date, time: m.time, author: who(m.author), text: maskContacts(m.text).slice(0, 2000), photos: Math.min(photos, 30) })),
+    });
+  }
+  return out;
+}
+
+/** One record the AI proposes. Every field it could not tell is null. */
+export type AiChatItem = {
+  /** Fingerprint of the message it comes from. */
+  key: string;
+  kind: ProposalKind;
+  why: string;
+  /** A cat's name as listed (or the new cat's name). */
+  cat: string | null;
+  urgency: NoteUrgency | null;
+  area: ShelterArea | null;
+  inCage: boolean | null;
+  stockItem: string | null;
+  count: number | null;
+  date: string | null;
+  time: string | null;
+  endTime: string | null;
+  clinic: string | null;
+  reason: string | null;
+  medicine: string | null;
+  dose: string | null;
+  times: string[] | null;
+  days: number | null;
+  withFood: boolean | null;
+  instructions: string | null;
+  adoptionStatus: "para-adocao" | "reservado" | "adotado" | null;
+  shiftType: ShiftType | null;
+  people: number | null;
+  title: string | null;
+  summary: string | null;
+  needs: string | null;
+  appealKind: AppealKind | null;
+  sex: "macho" | "femea" | null;
+  ageYears: number | null;
+};
+
+const text = (v: unknown, max = 300) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+const day = (v: unknown) => (typeof v === "string" && DAY.test(v) ? v : undefined);
+const hour = (v: unknown) => (typeof v === "string" && HOUR.test(v) ? v : undefined);
+const SHIFT_TYPES: ShiftType[] = ["limpeza", "transporte-vet", "evento", "outro"];
+const APPEAL_KINDS: AppealKind[] = ["emergencia-veterinaria", "falta-recursos", "voluntarios-limpeza"];
+
+/**
+ * Turns what the AI answered into proposals the page shows. Anything that does not fit is dropped or left for the
+ * gestor to fill in: a cat that is not in the list, a stock article that does not exist, a time that is not a time.
+ */
+export function proposalsFromAi(items: AiChatItem[], messages: ChatMessage[], ctx: Pick<ChatContext, "cats" | "stock">): ChatProposal[] {
+  const byKey = new Map(messages.map((m) => [m.key, m]));
+  const findCat = (name: string | null) => {
+    if (!name) return undefined;
+    const p = plain(name);
+    return ctx.cats.find((c) => plain(c.name) === p);
+  };
+  const seen = new Set<string>();
+  const out: ChatProposal[] = [];
+  items.forEach((it, n) => {
+    const m = byKey.get(it.key);
+    if (!m || !proposalKinds.includes(it.kind)) return;
+    const cat = findCat(it.cat);
+    const why = text(it.why, 200) ?? proposalKindLabel[it.kind];
+    const base = { id: `${m.key}:${it.kind}:${cat?.id ?? n}`, source: "ia" as const, message: m, kind: it.kind, catId: cat?.id, catName: cat?.name, why };
+    if (seen.has(base.id)) return;
+    let p: ChatProposal | undefined;
+    switch (it.kind) {
+      case "nota":
+        // Never "urgente" by itself: an old message must not wake everyone.
+        p = { ...base, urgency: it.urgency === "urgente" || it.urgency === "importante" ? "importante" : "normal" };
+        break;
+      case "local":
+        if (it.area && shelterAreas.includes(it.area)) p = { ...base, area: it.area, inCage: !!it.inCage };
+        break;
+      case "stock": {
+        const p0 = it.stockItem ? plain(it.stockItem) : "";
+        const s = ctx.stock.find((x) => plain(x.name) === p0);
+        if (s) p = { ...base, id: `${m.key}:stock:${s.id}`, stockItemId: s.id, stockName: s.name, count: typeof it.count === "number" && it.count >= 0 ? Math.round(it.count * 10) / 10 : Math.max(0, s.minimum - 1) };
+        break;
+      }
+      case "consulta":
+        p = { ...base, appointment: { date: day(it.date), time: hour(it.time), clinic: text(it.clinic, 120), reason: text(it.reason, 200) } };
+        break;
+      case "medicacao":
+        p = {
+          ...base,
+          medication: {
+            name: text(it.medicine, 120), dose: text(it.dose, 60), times: [...new Set((it.times ?? []).filter((t) => HOUR.test(t)))].sort().slice(0, 6),
+            days: typeof it.days === "number" && it.days >= 1 && it.days <= 365 ? Math.round(it.days) : undefined,
+            withFood: !!it.withFood, instructions: text(it.instructions, 500), startDate: day(it.date) ?? m.date,
+          },
+        };
+        break;
+      case "adocao":
+        if (cat && it.adoptionStatus) p = { ...base, adoption: { status: it.adoptionStatus } };
+        break;
+      case "turno": {
+        const type = it.shiftType && SHIFT_TYPES.includes(it.shiftType) ? it.shiftType : "outro";
+        p = { ...base, shift: { type, title: text(it.title, 80) ?? (type === "limpeza" ? "Limpeza e mimos no gatil" : "Tarefa"), date: day(it.date), start: hour(it.time), end: hour(it.endTime), people: Math.min(50, Math.max(1, Math.round(it.people ?? 1))), place: text(it.clinic, 120) } };
+        break;
+      }
+      case "gato-novo":
+        // A cat that is already in the list is not new.
+        if (!cat) p = { ...base, catId: undefined, catName: undefined, newCat: { name: text(it.cat, 40), sex: it.sex ?? undefined, ageYears: typeof it.ageYears === "number" && it.ageYears >= 0 && it.ageYears <= 30 ? it.ageYears : undefined, summary: text(it.summary, 200) } };
+        break;
+      case "pedido-ajuda": {
+        const kind = it.appealKind && APPEAL_KINDS.includes(it.appealKind) ? it.appealKind : "falta-recursos";
+        p = { ...base, appeal: { kind, title: text(it.title, 80), summary: text(it.summary, 240), needs: text(it.needs, 300), when: text(it.time, 120) } };
+        break;
+      }
+    }
+    if (p) { seen.add(p.id); out.push(p); }
+  });
+  return out;
 }
