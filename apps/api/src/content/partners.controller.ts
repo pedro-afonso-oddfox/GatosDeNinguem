@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { AdminGuard } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
-import { notifyAssociation } from "../common/association-mail";
+import { confirmRequester, notifyAssociation } from "../common/association-mail";
 import { TranslationService } from "../traducao/translation.service";
 
 const partnerInput = partnerSchema.omit({ id: true });
@@ -42,6 +42,7 @@ export class PartnersController {
       ["Localidade", application.town],
       ["O que oferece", application.offer],
     ], application.email);
+    await confirmRequester(this.options, "parceiro", body, application.email, { nome: application.contactName });
     return { ok: true };
   }
 

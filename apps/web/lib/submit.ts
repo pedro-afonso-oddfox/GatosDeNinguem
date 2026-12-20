@@ -12,7 +12,7 @@ const formSchemas = { adocao: adoptionInterestSchema, parceiro: partnerApplicati
 
 /** Posts a form to our own /api/forms route and turns validation errors into per-field messages. */
 export function submitForm(kind: keyof typeof formSchemas, data: unknown): Promise<SubmitResult> {
-  return postJson(`/api/forms/${kind}`, data, formSchemas[kind]);
+  return postJson(`/api/forms/${kind}`, withLang(data), formSchemas[kind]);
 }
 
 export function signUpForShift(shiftId: string, data: unknown): Promise<SubmitResult> {
@@ -26,7 +26,7 @@ export function signUpForShift(shiftId: string, data: unknown): Promise<SubmitRe
 export async function requestSponsorship(data: unknown): Promise<SubmitResult & { checkoutUrl?: string }> {
   if (STATIC_DEMO) return postJson("/api/forms/apadrinhar", data, sponsorshipRequestSchema);
   try {
-    const res = await fetch("/api/forms/apadrinhar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+    const res = await fetch("/api/forms/apadrinhar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(withLang(data)) });
     const body = (await res.json().catch(() => ({}))) as { checkoutUrl?: string; message?: string; issues?: Issue[] };
     if (res.ok) return { ok: true, checkoutUrl: body.checkoutUrl };
     return toResult(body.message ?? "Não foi possível enviar. Tente outra vez.", body.issues);
@@ -34,6 +34,9 @@ export async function requestSponsorship(data: unknown): Promise<SubmitResult & 
     return toResult("Sem ligação à internet. Verifique a ligação e tente outra vez.");
   }
 }
+
+/** The page's language goes with every form, so the automatic confirmation email is written in it. */
+const withLang = (data: unknown) => (data && typeof data === "object" ? { ...data, lang: documentLang() } : data);
 
 /**
  * Whether the monthly direct debit can be offered (the association's payment account is connected).

@@ -2,7 +2,7 @@ import type { StockItem, StockMove } from "@gn/domain";
 import { seedAppointments, seedCareAlerts, seedCatCare, seedDoses, seedMedications, seedVisitNotes, type Appointment, type CareAlert, type CareNotificationPrefs, type CareTask, type CatCare, type Dose, type Medication, type VisitNote } from "@gn/domain";
 import { seedFosterApplications, seedFosterPlacements, seedShifts, seedSponsorLetters, seedSponsorships, type FosterPlacement, type Shift, type SponsorLetter, type Sponsorship, type StoredFosterApplication } from "@gn/domain";
 import type { CatAlertSent, CatAlertSubscriber } from "@gn/domain";
-import { promotionKey, withDefaultRules, type ChatLedger, type InstagramInbox, type SocialRules } from "@gn/domain";
+import { promotionKey, withDefaultConfirmations, withDefaultRules, type ChatLedger, type ConfirmationTemplates, type InstagramInbox, type SocialRules } from "@gn/domain";
 import { seedCats, seedImpact, seedPages, seedPartners, seedPosts, seedRedirects, seedSeoSettings, type Cat, type Impact, type NewsletterSignup, type Page, type Partner, type Post, type Promotion, type Redirect, type SeoSettings } from "@gn/domain";
 import { seedItemDonations, seedProducts, seedShopOrders, seedShopSettings, seedShopSpending, type Product, type ShopOrder, type ShopSettings, type ShopSpending, type StoredItemDonation } from "@gn/domain";
 import type { ContentRepository, StoredAdoptionInterest, StoredPartnerApplication } from "./repository";
@@ -108,6 +108,9 @@ export class InMemoryContentRepository implements ContentRepository {
   private chatLedger: ChatLedger = { keys: [] };
   async getChatLedger() { return clone(this.chatLedger); }
   async saveChatLedger(ledger: ChatLedger) { this.chatLedger = clone(ledger); return clone(ledger); }
+  private confirmations: unknown = undefined;
+  async getConfirmationTemplates() { return withDefaultConfirmations(clone(this.confirmations)); }
+  async saveConfirmationTemplates(t: ConfirmationTemplates) { this.confirmations = clone(t); return clone(t); }
   private instagramInbox: InstagramInbox = { drafts: [], done: [] };
   async getInstagramInbox() { return clone(this.instagramInbox); }
   async saveInstagramInbox(inbox: InstagramInbox) { this.instagramInbox = clone(inbox); return clone(inbox); }

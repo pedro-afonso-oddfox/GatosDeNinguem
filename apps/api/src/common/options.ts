@@ -34,7 +34,7 @@ export type ApiOptions = {
   /** Monthly automatic debit for godparents (Stripe SEPA today). Without it, the team arranges payment with each person. */
   sponsorDebit?: SponsorDebitProvider;
   /** Emails a godparent news about their cat (Resend). Without it, the news is only in their area on the site. */
-  sendSponsorEmail?: (to: { email: string; name: string }, message: { subject: string; text: string }) => Promise<void>;
+  sendSponsorEmail?: (to: { email: string; name: string }, message: { subject: string; text: string; html?: string }) => Promise<void>;
   /** Translates what the team writes into English, Spanish and French when it is saved (DeepL). Without it, texts stay in Portuguese. */
   translator?: Translator;
   /** Reads the team's WhatsApp messages with AI (Claude) and proposes records. Without it, the import uses a simple word search. */
@@ -83,7 +83,7 @@ export type PromotionMessage = {
 };
 export type PromotionPublisher = (message: PromotionMessage) => Promise<{ externalId?: string; detail?: string }>;
 
-export type OutgoingEmail = { to: string; cc?: string[]; replyTo?: string; subject: string; text: string; headers?: Record<string, string> };
+export type OutgoingEmail = { to: string; cc?: string[]; replyTo?: string; subject: string; text: string; /** Designed version; mail apps that cannot show it use `text`. */ html?: string; headers?: Record<string, string> };
 export type ContactRecipients = { to: string; cc?: string[] };
 export type PushNotification = { title: string; body: string; url: string; image?: string };
 

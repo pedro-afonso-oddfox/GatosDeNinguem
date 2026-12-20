@@ -18,7 +18,8 @@ function renderAt(path: string, api = fakeApi(today)) {
 }
 
 async function axeViolations(container: Element) {
-  const r = await axe.run(container, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+  // jsdom cannot run axe inside frames (the email preview); the frame itself is still checked for a title.
+  const r = await axe.run(container, { iframes: false, rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
   return r.violations.map((v) => v.id);
 }
 
@@ -423,6 +424,30 @@ describe("Avisos de gatos novos", () => {
     expect(screen.queryByLabelText("Segundos até voltar")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(async () => expect((await api.pages()).find((p) => p.path === "/")!.strollingCat).toEqual({ on: false, everySeconds: 120 }));
+  });
+  it("edits the automatic confirmation email for one kind of request, with a preview and an example", async () => {
+    const user = userEvent.setup();
+    const { api, container } = renderAt("/avisos");
+    await user.click(await screen.findByRole("button", { name: /Quero apadrinhar/ }));
+    const form = screen.getByLabelText("Assunto do email").closest("form")!;
+    const frame = () => within(form).getByTitle("Como fica o email").getAttribute("srcdoc") ?? "";
+    expect(frame()).toContain("Obrigado por querer apadrinhar Tobias");
+    expect(frame()).toContain("/email/logo.png");
+
+    const subject = within(form).getByLabelText("Assunto do email");
+    await user.clear(subject);
+    await user.type(subject, "Obrigado, {{nome}!");
+    expect(frame()).toContain("Obrigado, Maria!");
+    expect(within(form).getByRole("button", { name: "Enviar-me um exemplo" })).toBeDisabled();
+    await user.click(within(form).getByRole("button", { name: "Guardar" }));
+    expect(await within(form).findByText("Guardado")).toBeInTheDocument();
+    expect((await api.confirmationTemplates()).templates.apadrinhar.pt.subject).toBe("Obrigado, {nome}!");
+
+    await user.click(within(form).getByRole("button", { name: "Francês" }));
+    expect(within(form).getByLabelText("Assunto do email")).toHaveValue("Merci de vouloir parrainer {gato}");
+    await user.click(within(form).getByRole("button", { name: "Enviar-me um exemplo" }));
+    await waitFor(() => expect(api.sendConfirmationExample).toHaveBeenCalledWith("apadrinhar", "fr"));
+    expect(await axeViolations(container)).toEqual([]);
   });
 });
 

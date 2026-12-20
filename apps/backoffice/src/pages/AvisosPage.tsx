@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { defaultStrollingCatSettings, type StrollingCatSettings } from "@gn/domain";
 import { Badge, Button, Checkbox, Notice, TextField } from "@gn/ui";
 import { errorMessage, useApi } from "../lib/api";
+import { ConfirmationEmails } from "../components/ConfirmationEmails";
 
 const when = (iso: string) => new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Lisbon" }).format(new Date(iso));
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -48,6 +49,8 @@ export function AvisosPage() {
       ) : null}
 
       <SiteEmailCard />
+
+      <ConfirmationEmails />
 
       <StrollingCatSettingsForm />
 

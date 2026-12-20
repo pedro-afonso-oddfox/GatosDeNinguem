@@ -26,7 +26,7 @@ import { z } from "zod";
 import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
-import { notifyAssociation } from "../common/association-mail";
+import { confirmRequester, notifyAssociation } from "../common/association-mail";
 import { volunteerIdFromPhone } from "../common/volunteer";
 import { SponsorService } from "../padrinhos/sponsor.service";
 import { PatinhasService } from "../patinhas/service";
@@ -199,6 +199,7 @@ export class EscalasController {
       ["Outros animais", input.otherAnimals],
       ["Mensagem", input.message],
     ], input.email);
+    await confirmRequester(this.options, "familia-temporaria", body, input.email, { nome: input.name });
     return { ok: true };
   }
 
@@ -241,6 +242,7 @@ export class EscalasController {
       ["Quer notícias por email", input.newsByEmail],
       ["Mensagem", input.message],
     ], input.email);
+    await confirmRequester(this.options, "apadrinhar", body, input.email, { nome: input.name, gato: cat.name });
     if (input.payment !== "debito" || !this.sponsors.debitReady) return { ok: true };
     try {
       return { ok: true, ...(await this.sponsors.startDebit(sponsorship)) };

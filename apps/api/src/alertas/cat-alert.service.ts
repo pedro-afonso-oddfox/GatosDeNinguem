@@ -4,6 +4,8 @@ import {
   catAlertMessage,
   CONFIRMATION_RESEND_MINUTES,
   describeAlertFilters,
+  designedEmailHtml,
+  ageLabel,
   isExpiredPending,
   type Cat,
   type CatAlertPushSignup,
@@ -55,6 +57,12 @@ export class CatAlertService {
         to: email,
         subject: "Confirme para receber os avisos de gatos para adoção",
         text: `Olá!\n\nPara receber um email quando chegar um gato para adoção à Gatos de Ninguém, confirme o seu email nesta ligação:\n${confirmUrl}\n\nEscolheu: ${describeAlertFilters(s.pendingFilters ?? s.filters)}.\n\nSe não foi você que pediu, ignore este email: não lhe enviaremos mais nada.`,
+        html: designedEmailHtml({
+          siteUrl: this.siteUrl, heading: "Confirme o seu email",
+          body: `Olá!\n\nPara receber um email quando chegar um gato para adoção à Gatos de Ninguém, só falta confirmar o seu email.\n\nEscolheu: ${describeAlertFilters(s.pendingFilters ?? s.filters)}.`,
+          button: { label: "Confirmar o meu email", url: confirmUrl },
+          note: "Se não foi você que pediu, ignore este email: não lhe enviaremos mais nada.",
+        }),
       }], `confirmação para ${email}: ${confirmUrl}`);
       s = { ...s, confirmationSentAt: now.toISOString() };
     }
@@ -132,6 +140,8 @@ export class CatAlertService {
     const recipients = alertRecipients(cat, subscribers);
     const m = catAlertMessage(cat, this.siteUrl);
     const problems: string[] = [];
+    const firstPhoto = cat.photos[0]?.url;
+    const photo = firstPhoto ? (firstPhoto.startsWith("/") ? `${this.siteUrl}${firstPhoto}` : firstPhoto) : undefined;
 
     const byEmail = recipients.filter((s) => s.channel === "email" && s.email);
     let emails = 0;
@@ -145,6 +155,14 @@ export class CatAlertService {
               to: s.email!,
               subject: m.subject,
               text: `${m.text}\n\n—\nRecebe este email porque pediu avisos de gatos para adoção (${describeAlertFilters(s.filters).toLowerCase()}).\nDeixar de receber: ${leave}`,
+              html: designedEmailHtml({
+                siteUrl: this.siteUrl, heading: m.subject,
+                photo: photo ? { url: photo, alt: cat.name } : undefined,
+                body: `Há um${cat.sex === "femea" ? "a" : ""} gat${cat.sex === "femea" ? "a" : "o"} ${cat.sex === "femea" ? "nova" : "novo"} para adoção na Gatos de Ninguém.\n\n${cat.name} · ${ageLabel(cat.ageYears)}\n${cat.summary}`,
+                button: { label: `Conhecer ${cat.sex === "femea" ? "a" : "o"} ${cat.name}`, url: m.link },
+                note: `Recebe este email porque pediu avisos de gatos para adoção (${describeAlertFilters(s.filters).toLowerCase()}).`,
+                unsubscribeUrl: leave,
+              }),
               headers: { "List-Unsubscribe": `<${leave}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
             };
           }));

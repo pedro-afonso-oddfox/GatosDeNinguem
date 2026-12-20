@@ -95,6 +95,8 @@ describe("Avisem-me quando chegarem gatos", () => {
     await req("PATCH", `/cats/${created.id}`, { status: "para-adocao" }, auth);
     expect(emails).toHaveLength(1);
     expect(emails[0]).toMatchObject({ to: "ana@exemplo.pt", subject: "Pirata procura família" });
+    expect(emails[0]!.html).toContain("Conhecer o Pirata");
+    expect(emails[0]!.html).toContain("Deixar de receber estes emails");
     expect(emails[0]!.text).toContain(`https://gatosdeninguem.pt/adotar/${created.slug}`);
     expect(emails[0]!.headers?.["List-Unsubscribe"]).toContain("/alertas/sair");
 

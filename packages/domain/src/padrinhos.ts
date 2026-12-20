@@ -2,6 +2,7 @@ import { z } from "zod";
 import { normalizePhone } from "./contas";
 import { authorSchema, locationLabel, type CareAlert, type CareAlertKind, type CatCare } from "./cuidados";
 import type { Cat } from "./content";
+import { designedEmailHtml } from "./email-design";
 import type { DebitStatus, SponsorDebit, Sponsorship } from "./escalas";
 
 /**
@@ -144,7 +145,7 @@ export function wantsEmail(s: Pick<Sponsorship, "emailUpdates" | "active" | "ema
   return pref === "todas" || (pref === "cartas" && what === "carta");
 }
 
-export function sponsorEmail(item: Pick<SponsorNewsItem, "kind" | "text" | "photoUrl">, cat: Pick<Cat, "name" | "slug" | "sex">, siteUrl: string): { subject: string; text: string } {
+export function sponsorEmail(item: Pick<SponsorNewsItem, "kind" | "text" | "photoUrl">, cat: Pick<Cat, "name" | "slug" | "sex">, siteUrl: string): { subject: string; text: string; html: string } {
   const d = cat.sex === "femea" ? "da" : "do";
   const subject = item.kind === "carta" ? `Notícias ${d} ${cat.name}` : `${cat.name}: ${sponsorNewsLabel[item.kind].toLowerCase()}`;
   const text = [
@@ -153,5 +154,12 @@ export function sponsorEmail(item: Pick<SponsorNewsItem, "kind" | "text" | "phot
     `\nTudo sobre ${cat.name}, desde o início: ${siteUrl}/conta/afilhados`,
     `\n—\nRecebe este email porque apadrinha ${cat.sex === "femea" ? "a" : "o"} ${cat.name}. Pode escolher o que recebe na mesma página (entre com este email).`,
   ].join("");
-  return { subject, text };
+  const photo = item.photoUrl ? (item.photoUrl.startsWith("/") ? siteUrl + item.photoUrl : item.photoUrl) : undefined;
+  const html = designedEmailHtml({
+    siteUrl, heading: subject, body: item.text,
+    photo: photo ? { url: photo, alt: cat.name } : undefined,
+    button: { label: `Tudo sobre ${cat.sex === "femea" ? "a" : "o"} ${cat.name}`, url: `${siteUrl}/conta/afilhados` },
+    note: `Recebe este email porque apadrinha ${cat.sex === "femea" ? "a" : "o"} ${cat.name}. Pode escolher o que recebe na sua página de padrinho (entre com este email).`,
+  });
+  return { subject, text, html };
 }

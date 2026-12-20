@@ -1,4 +1,4 @@
-import type { PromotionChannel } from "@gn/domain";
+import { designedEmailHtml, type PromotionChannel } from "@gn/domain";
 import type { PromotionMessage, PromotionPublisher } from "../common/options";
 
 type Fetch = typeof fetch;
@@ -116,7 +116,7 @@ export function tiktokPublisher(cfg: TikTokConfig): PromotionPublisher {
   };
 }
 
-export type EmailConfig = { apiKey: string; from: string; fetch?: Fetch };
+export type EmailConfig = { apiKey: string; from: string; fetch?: Fetch; /** Public site, for the logo and links in the designed email. */ siteUrl?: string };
 
 /** Newsletter email through Resend's batch endpoint (100 per call), one message per person so each has their own unsubscribe link. */
 export function resendNewsletterPublisher(cfg: EmailConfig): PromotionPublisher {
@@ -129,6 +129,13 @@ export function resendNewsletterPublisher(cfg: EmailConfig): PromotionPublisher 
         to: [r.email],
         subject: m.emailSubject,
         text: `${m.emailBody}\n\n—\nRecebe este email porque subscreveu as novidades da Gatos de Ninguém.\nDeixar de receber: ${r.unsubscribeUrl}`,
+        html: designedEmailHtml({
+          siteUrl: cfg.siteUrl, heading: m.emailSubject, body: m.emailBody,
+          photo: m.imageUrl ? { url: m.imageUrl, alt: "" } : undefined,
+          button: { label: "Saber mais", url: m.link },
+          note: "Recebe este email porque subscreveu as novidades da Gatos de Ninguém.",
+          unsubscribeUrl: r.unsubscribeUrl,
+        }),
         headers: { "List-Unsubscribe": `<${r.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       }));
       const res = await f("https://api.resend.com/emails/batch", {

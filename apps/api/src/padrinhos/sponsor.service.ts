@@ -140,7 +140,7 @@ export class SponsorService {
     return { letter, sponsors: sponsors.length, emailed };
   }
 
-  private async email(to: Sponsorship[], cat: Cat, message: { subject: string; text: string }) {
+  private async email(to: Sponsorship[], cat: Cat, message: { subject: string; text: string; html?: string }) {
     const send = this.options.sendSponsorEmail;
     if (!send) return 0;
     let sent = 0;

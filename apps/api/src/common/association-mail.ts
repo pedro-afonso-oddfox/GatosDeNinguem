@@ -1,3 +1,4 @@
+import { designedEmailHtml, confirmationCatFallback, confirmationEmail, confirmationHtml, confirmationPlainText, confirmationLang, firstName, type ConfirmationKind, type ConfirmationValues } from "@gn/domain";
 import type { ApiOptions, ContactRecipients, OutgoingEmail } from "./options";
 
 /** Where messages for the association go when CONTACT_EMAIL_TO is not set. */
@@ -60,6 +61,12 @@ export async function notifyAssociation(options: ApiOptions, form: string, field
       `Está guardado na app de gestão: ${managementUrl}`,
       replyTo ? `Para responder, basta carregar em «Responder»: a resposta vai para ${replyTo}.` : `Esta pessoa não deixou email: contacte-a pelo telefone.`,
     ].join("\n"),
+    html: designedEmailHtml({
+      siteUrl: options.siteUrl, heading: `Novo pedido: ${form}`,
+      body: lines.join("\n"),
+      button: { label: "Abrir na app de gestão", url: managementUrl },
+      note: replyTo ? `Para responder, basta carregar em «Responder»: a resposta vai para ${replyTo}.` : "Esta pessoa não deixou email: contacte-a pelo telefone.",
+    }),
   };
   if (!options.sendEmail) {
     console.warn(`[email] Não configurado (RESEND_API_KEY). Pedido "${form}" só ficou na app de gestão.`);
@@ -69,5 +76,31 @@ export async function notifyAssociation(options: ApiOptions, form: string, field
     await options.sendEmail([email]);
   } catch (err) {
     console.error(`[email] Falhou o aviso de "${form}" para ${recipients.to}: ${(err as Error).message}`);
+  }
+}
+
+/**
+ * Sends the person who used a site form the automatic "recebemos o seu pedido" email, in the language of the page
+ * they were on (the site adds `lang` to every form). Replies go to the association's inbox. Never fails the form.
+ */
+export async function confirmRequester(options: ApiOptions, kind: ConfirmationKind, body: unknown, to: string | undefined, values: ConfirmationValues) {
+  if (!to) return;
+  const lang = confirmationLang(body && typeof body === "object" ? (body as Record<string, unknown>).lang : undefined);
+  try {
+    const templates = await options.repository.getConfirmationTemplates();
+    const text = confirmationEmail(templates, kind, lang, {
+      ...values,
+      nome: values.nome ? firstName(values.nome) : undefined,
+      gato: kind === "adocao" && !values.gato ? confirmationCatFallback[lang] : values.gato,
+    });
+    if (!text) return;
+    if (!options.sendEmail) {
+      console.warn(`[email] Não configurado (RESEND_API_KEY). Confirmação "${kind}" para ${to} não enviada.`);
+      return;
+    }
+    const recipients = options.contactRecipients ?? DEFAULT_CONTACT_RECIPIENTS;
+    await options.sendEmail([{ to, replyTo: recipients.to, subject: text.subject, text: confirmationPlainText(text, lang, options.siteUrl), html: confirmationHtml(text, lang, options.siteUrl) }]);
+  } catch (err) {
+    console.error(`[email] Falhou a confirmação "${kind}" para ${to}: ${(err as Error).message}`);
   }
 }
