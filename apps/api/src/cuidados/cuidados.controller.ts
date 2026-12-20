@@ -23,7 +23,7 @@ import {
 } from "@gn/domain";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { AdminGuard } from "../common/admin.guard";
+import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { CareService, catSummary } from "./care.service";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
@@ -37,6 +37,7 @@ const timeParam = z.string().regex(/^\d{2}:\d{2}$/);
  * Team-only care: where each cat lives, medication, vet appointments and notes.
  * Every change writes an alert ("Novidades") that the whole team sees.
  */
+@Voluntarios()
 @Controller("cuidados")
 @UseGuards(AdminGuard)
 export class CuidadosController {

@@ -33,6 +33,8 @@ export type ApiOptions = {
   translator?: Translator;
   /** Public address of the site, used in links in promotions and emails (default: https://gatosdeninguem.pt). */
   siteUrl?: string;
+  /** The management app (back office), where notifications about the gatil open. */
+  managementUrl?: string;
   /** Signs newsletter unsubscribe links (default: the admin token). */
   unsubscribeSecret?: string;
   /** Demo only: returns the sign-in code in the response so it can be shown on screen. */

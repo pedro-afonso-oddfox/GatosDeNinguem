@@ -325,3 +325,19 @@ model ItemDonation {
 
   @@index([status])
 }
+
+/** Gatil stock (food, litter, cleaning, beds, cages...): one row per article. */
+model StockItem {
+  id   String @id
+  data Json
+}
+
+/** Every change of a stock quantity: who used or brought what. */
+model StockMove {
+  id     String   @id
+  itemId String
+  at     DateTime
+  data   Json
+
+  @@index([itemId, at])
+}

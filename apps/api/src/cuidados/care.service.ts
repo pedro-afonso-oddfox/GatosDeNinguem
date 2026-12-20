@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
 import {
+  alertNotification,
   careRound,
   isMuted,
   lisbonNow,
@@ -22,6 +23,7 @@ import {
 import { randomUUID } from "node:crypto";
 import type { ApiOptions } from "../common/options";
 import type { PatinhasRepository } from "../patinhas/repository";
+import type { Account } from "@gn/domain";
 
 export { catSummary } from "@gn/domain";
 const OPEN: CareTask["status"][] = ["aberta", "aceite"];
@@ -59,7 +61,8 @@ export class CareService {
     const note: VisitNote = { ...parsed, id: randomUUID(), by, createdAt: this.now().toISOString() };
     await this.repo.saveVisitNote(note);
     const alert = await this.raise(cat, noteAlert(cat.name, note), by);
-    if (alert.urgent) await this.tellVolunteers(alert, by);
+    // "Importante" and "Urgente" (e.g. a cat that looks ill) reach every volunteer straight away.
+    if (alert.urgent || alert.important) await this.tellVolunteers(alert, by);
     return note;
   }
 
@@ -148,18 +151,40 @@ export class CareService {
     await this.tellVolunteers(alert, by);
   }
 
-  /** Sends an alert to every volunteer except its author and those who silenced it (everything, its kind or its cat). */
+  /**
+   * Sends an alert to every volunteer (on a gatil shift, or in the management app team) except its author and those
+   * who silenced it (everything, its kind or its cat): by email, and as a notification on each phone they turned it on.
+   */
   async tellVolunteers(alert: CareAlert, by: Author) {
-    const send = this.options.notifyVolunteers;
-    if (!send) return;
     const phones = new Set(volunteerPhones(await this.repo.listShifts(), this.now()));
-    const people = (await this.accounts.listAccounts()).filter((a) => a.phone && phones.has(normalizePhone(a.phone)) && a.id !== by.accountId);
-    const recipients = [];
+    const people = (await this.accounts.listAccounts()).filter((a) => (a.teamRole || (a.phone && phones.has(normalizePhone(a.phone)))) && a.id !== by.accountId);
+    const recipients: Account[] = [];
     for (const person of people) {
       const prefs = await this.repo.getCarePrefs(person.id);
       if (!prefs || !isMuted(alert, prefs)) recipients.push(person);
     }
-    if (recipients.length) await send(recipients, alert).catch((err) => console.error("Could not notify volunteers", err));
+    if (recipients.length === 0) return;
+    if (this.options.notifyVolunteers) await this.options.notifyVolunteers(recipients, alert).catch((err) => console.error("Could not notify volunteers", err));
+    await this.pushToPhones(recipients, alert).catch((err) => console.error("Could not send gatil notifications", err));
+  }
+
+  /** The notification names the cat, where it is and who reported it, with the cat's photo, and opens the cat in the management app. */
+  private async pushToPhones(people: Account[], alert: CareAlert) {
+    const sendPush = this.options.sendPush;
+    const withPhones = people.filter((p) => p.push?.length);
+    if (!sendPush || withPhones.length === 0) return;
+    const [cat, care] = await Promise.all([this.repo.getCat(alert.catId), this.repo.getCatCare(alert.catId)]);
+    const site = (this.options.siteUrl ?? "https://gatosdeninguem.pt").replace(/\/$/, "");
+    const photo = cat?.photos[0]?.url;
+    const image = photo ? (photo.startsWith("/") ? `${site}${photo}` : photo) : undefined;
+    const { title, body } = alertNotification(alert, care?.location);
+    const url = `${(this.options.managementUrl ?? "https://gestao.gatosdeninguem.pt").replace(/\/$/, "")}/cuidados/${encodeURIComponent(alert.catId)}`;
+    for (const person of withPhones) {
+      const results = await Promise.allSettled(person.push!.map((sub) => sendPush(sub, { title, body, url, image })));
+      // A phone that no longer accepts them (notifications blocked, app removed) is forgotten.
+      const gone = person.push!.filter((_, i) => { const r = results[i]!; return r.status === "fulfilled" && r.value === "gone"; });
+      if (gone.length) await this.accounts.saveAccount({ ...person, push: person.push!.filter((s) => !gone.includes(s)) });
+    }
   }
 }
 

@@ -5,16 +5,21 @@ import {
 } from "@gn/domain";
 import {
   allFeatures, award, balance, defaultPointsRules, earnedTotal, levelFor, seedAccounts, seedBadges, seedChallenges, seedEntries, seedPartners, seedRedemptions,
-  type Badge, type Challenge, type FeatureFlags, type PatinhasEntry, type PointsRule, type Redemption,
+  type Badge, type Challenge, type FeatureFlags, type PatinhasEntry, type PointsRule, type Redemption, type TeamMember, type TeamSession,
 } from "@gn/domain";
 import { auditSeo, resolveSeo } from "@gn/seo";
 import type { Api } from "../src/lib/api";
 import type { AlertSubscriberView } from "../src/lib/alertasApi";
 import { fakeCuidados } from "./fakeCuidados";
 import { fakeLoja } from "./fakeLoja";
+import { fakeStock } from "./fakeStock";
 
 /** In-memory Api for component tests, built on the same demo data and rules as the server. */
-export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: FeatureFlags = allFeatures) {
+export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: FeatureFlags = allFeatures, session: TeamSession = { name: "Chave de emergência", role: "gestor", emergency: true }) {
+  let team: TeamMember[] = [
+    { id: "eq-1", name: "Rita Gomes", email: "rita@exemplo.pt", role: "gestor" },
+    { id: "eq-2", name: "Tiago Lima", phone: "912345678", role: "voluntario" },
+  ];
   let shifts: Shift[] = structuredClone(seedShifts);
   let cats = structuredClone(seedCats);
   let letters: SponsorLetter[] = structuredClone(seedSponsorLetters);
@@ -54,6 +59,14 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
     resendCatAlert: vi.fn(async (catId: string) => { alertsSent = alertsSent.map((a) => (a.catId === catId ? { ...a, emails: 1, problem: undefined as unknown as string } : a)); return alertsSent[0]!; }),
     ...fakeCuidados(now, () => cats),
     ...fakeLoja(now),
+    ...fakeStock(now),
+    teamMe: async () => session,
+    phoneAlerts: async () => ({ on: true, publicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U", devices: 0 }),
+    addAlertPhone: vi.fn(async () => ({ devices: 1 })),
+    removeAlertPhone: vi.fn(async () => ({ devices: 0 })),
+    team: async () => team,
+    addTeamMember: vi.fn(async (input) => { const m: TeamMember = { id: id(), name: input.name, ...(input.contact.includes("@") ? { email: input.contact } : { phone: input.contact.replace(/\s/g, "") }), role: input.role }; team = [...team, m]; return m; }),
+    changeTeamRole: vi.fn(async (mid, role) => { team = role ? team.map((m) => (m.id === mid ? { ...m, role } : m)) : team.filter((m) => m.id !== mid); return {}; }),
     features: async () => features,
     translationStatus: async () => ({ on: true, provider: "DeepL" }),
     fillTranslations: async () => ({ on: true, updated: 3 }),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pushSubscriptionSchema } from "./alertas";
 
 /** Helper accounts: sign in with an email or a mobile number and a 6-digit code. No passwords to forget. */
 
@@ -23,9 +24,18 @@ export function parseContact(raw: string): Contact | undefined {
 
 export const contactKey = (c: Contact) => `${c.kind}:${c.value}`;
 
-const contactField = z
+export const contactField = z
   .string({ required_error: "Escreva o seu email ou telemóvel" })
   .refine((v) => parseContact(v) !== undefined, "Escreva um email ou um telemóvel com 9 números");
+
+/**
+ * Who may open the management app (back office). Gestores see and change everything; voluntários see the day to
+ * day, the cats, stock, events and social networks, but no personal data of donors, adopters or godparents, and
+ * cannot manage who has access. Everyone else has no team role.
+ */
+export const teamRoleSchema = z.enum(["gestor", "voluntario"]);
+export type TeamRole = z.infer<typeof teamRoleSchema>;
+export const teamRoleLabel: Record<TeamRole, string> = { gestor: "Gestor", voluntario: "Voluntário" };
 
 export const accountSchema = z.object({
   id: z.string(),
@@ -37,8 +47,25 @@ export const accountSchema = z.object({
   showOnWall: z.boolean().default(false),
   createdAt: z.string().datetime(),
   consentAt: z.string().datetime(),
+  teamRole: teamRoleSchema.optional(),
+  /** Phones and computers where this person gets the gatil's alerts (management app notifications). */
+  push: z.array(pushSubscriptionSchema).max(5).optional(),
 });
 export type Account = z.infer<typeof accountSchema>;
+
+/** A manager adds someone to the team with their email or mobile; they then sign in with a code. */
+export const teamMemberInputSchema = z.object({
+  name: z.string().trim().min(2, "Escreva o nome"),
+  contact: contactField,
+  role: teamRoleSchema,
+});
+export type TeamMemberInput = z.infer<typeof teamMemberInputSchema>;
+export const teamRoleChangeSchema = z.object({ role: teamRoleSchema.nullable() });
+
+/** What the management app shows of a team member. */
+export type TeamMember = { id: string; name: string; email?: string; phone?: string; role: TeamRole };
+/** Who is using the management app. `emergency`: signed in with the shared emergency key, not a personal account. */
+export type TeamSession = { name: string; role: TeamRole; accountId?: string; emergency?: boolean };
 
 /** Step 1: one box. New people also give a name and accept the terms. */
 export const signInStartSchema = z.object({

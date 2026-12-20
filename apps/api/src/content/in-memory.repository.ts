@@ -1,3 +1,4 @@
+import type { StockItem, StockMove } from "@gn/domain";
 import { seedAppointments, seedCareAlerts, seedCatCare, seedDoses, seedMedications, seedVisitNotes, type Appointment, type CareAlert, type CareNotificationPrefs, type CareTask, type CatCare, type Dose, type Medication, type VisitNote } from "@gn/domain";
 import { seedFosterApplications, seedFosterPlacements, seedShifts, seedSponsorLetters, seedSponsorships, type FosterPlacement, type Shift, type SponsorLetter, type Sponsorship, type StoredFosterApplication } from "@gn/domain";
 import type { CatAlertSent, CatAlertSubscriber } from "@gn/domain";
@@ -181,4 +182,15 @@ export class InMemoryContentRepository implements ContentRepository {
   async saveCareTask(t: CareTask) { this.tasks.set(t.id, clone(t)); return clone(t); }
   async getCarePrefs(accountId: string) { const x = this.carePrefs.get(accountId); return x && clone(x); }
   async saveCarePrefs(accountId: string, prefs: CareNotificationPrefs) { this.carePrefs.set(accountId, clone(prefs)); return clone(prefs); }
+
+  private stock = new Map<string, StockItem>();
+  private stockMoves: StockMove[] = [];
+  async listStockItems() { return [...this.stock.values()].sort((a, b) => a.name.localeCompare(b.name, "pt")).map(clone); }
+  async getStockItem(id: string) { const x = this.stock.get(id); return x && clone(x); }
+  async saveStockItem(item: StockItem) { this.stock.set(item.id, clone(item)); return clone(item); }
+  async deleteStockItem(id: string) { this.stock.delete(id); }
+  async listStockMoves(opts: { itemId?: string; limit?: number } = {}) {
+    return this.stockMoves.filter((m) => !opts.itemId || m.itemId === opts.itemId).sort((a, b) => b.at.localeCompare(a.at)).slice(0, opts.limit ?? 200).map(clone);
+  }
+  async addStockMove(move: StockMove) { this.stockMoves.push(clone(move)); return clone(move); }
 }

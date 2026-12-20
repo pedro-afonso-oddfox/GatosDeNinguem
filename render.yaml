@@ -43,7 +43,8 @@ services:
       # (docs/funcionalidades.md). Keep the same value on the site below.
       - key: FEATURES
         value: nenhuma
-      # Back office password (16+ characters). Render asks for it when the Blueprint is created.
+      # Emergency key for the management app (16+ characters), for gestores only: each person normally signs in
+      # with their own code (Gestão › Pessoas com acesso). Render asks for it when the Blueprint is created.
       - key: ADMIN_TOKEN
         sync: false
       - key: REVALIDATE_SECRET
@@ -164,7 +165,7 @@ services:
       # The back office holds the password in the browser, so it may only run its own code and talk to the API.
       - path: /*
         name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.gatosdeninguem.pt https://gatosdeninguem-api.onrender.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.gatosdeninguem.pt https://gatosdeninguem-api.onrender.com https://gatosdeninguem.pt https://gatosdeninguem-site.onrender.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
       - path: /*
         name: X-Frame-Options
         value: DENY

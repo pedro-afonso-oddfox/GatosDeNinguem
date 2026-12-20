@@ -8,6 +8,7 @@ import type { RoundRow, ShelterRow } from "../lib/cuidadosApi";
 import { addDays, dayLabel, lisbonToUtc, timeLabel } from "../lib/dates";
 import { photoSrc } from "../lib/photos";
 import { AuthorField, LocationTag, useAuthor, useUnreadAlerts } from "../lib/equipa";
+import { ShareAlertButton } from "../lib/partilhar";
 import { NoteItem } from "../components/NoteItem";
 
 type Tab = "medicacao" | "gatil" | "consultas" | "comentarios" | "novidades";
@@ -310,6 +311,7 @@ export function AlertList({ alerts, newSince }: { alerts: CareAlert[]; newSince?
             </div>
             <p>{a.message} <a href={`/cuidados/${a.catId}`}>Ficha de {a.catName}</a></p>
             <p className="small muted"><span className="day-heading">{dayLabel(a.createdAt)}</span>, {timeLabel(a.createdAt)} · {a.by.name}</p>
+            {a.important ? <ShareAlertButton alert={a} /> : null}
           </li>
         );
       })}

@@ -1,3 +1,4 @@
+import type { StockItem, StockMove } from "@gn/domain";
 import type { Appointment, CareAlert, CareNotificationPrefs, CareTask, CatCare, Dose, Medication, VisitNote } from "@gn/domain";
 import type { FosterPlacement, Shift, SponsorLetter, Sponsorship, StoredFosterApplication } from "@gn/domain";
 import type { Product, ShopOrder, ShopSettings, ShopSpending, StoredItemDonation } from "@gn/domain";
@@ -128,6 +129,15 @@ export interface ContentRepository {
   /** Each volunteer's notification settings, by account id. */
   getCarePrefs(accountId: string): Promise<CareNotificationPrefs | undefined>;
   saveCarePrefs(accountId: string, prefs: CareNotificationPrefs): Promise<CareNotificationPrefs>;
+
+  /** Gatil stock: articles and every change of quantity. */
+  listStockItems(): Promise<StockItem[]>;
+  getStockItem(id: string): Promise<StockItem | undefined>;
+  saveStockItem(item: StockItem): Promise<StockItem>;
+  deleteStockItem(id: string): Promise<void>;
+  /** Newest first. */
+  listStockMoves(opts?: { itemId?: string; limit?: number }): Promise<StockMove[]>;
+  addStockMove(move: StockMove): Promise<StockMove>;
 }
 
 export const CONTENT_REPOSITORY = Symbol("ContentRepository");

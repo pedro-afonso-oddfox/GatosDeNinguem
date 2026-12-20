@@ -137,12 +137,15 @@ describe("Novidades", () => {
   it("shows unread changes in the menu until they are opened", async () => {
     const user = userEvent.setup();
     renderAt("/cuidados");
-    const link = await screen.findByRole("link", { name: /Cuidados/ });
+    const menu = await screen.findByRole("navigation", { name: "Menu da gestão" });
+    const link = await within(menu).findByRole("link", { name: /Cuidados/ });
     await waitFor(() => expect(link).toHaveTextContent("3"));
     expect(link).toHaveAccessibleName("Cuidados 3 novidades por ver");
     await user.click(screen.getByRole("tab", { name: /Novidades/ }));
     expect(await screen.findAllByText("Novo")).toHaveLength(3);
-    await waitFor(() => expect(screen.getByRole("link", { name: /Cuidados/ })).toHaveAccessibleName("Cuidados"));
+    await waitFor(() => expect(within(menu).getByRole("link", { name: /Cuidados/ })).toHaveAccessibleName("Cuidados"));
+    // The same count on the phone's bottom tabs.
+    expect(within(screen.getByRole("navigation", { name: "Atalhos do dia a dia" })).getByRole("link", { name: /Cuidados/ })).toHaveAccessibleName("Cuidados");
     expect(screen.getAllByText("Novo")).toHaveLength(3);
   });
 });

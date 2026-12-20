@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { locationLabel, unreadAlerts, type Author, type CatLocation } from "@gn/domain";
+import { locationLabel, unreadAlerts, type Author, type CatLocation, type TeamSession } from "@gn/domain";
 import { Button, TextField } from "@gn/ui";
 import { useApi } from "./api";
 
@@ -30,8 +30,21 @@ function useStored(key: string): [string | undefined, (v: string) => void] {
   return [value, (v) => { write(key, v); setValue(v); notify(); }];
 }
 
+/**
+ * Who is using the management app and with which role. Until the API answers, nobody counts as gestor,
+ * so nothing a volunteer may not use appears and then vanishes.
+ */
+export function useTeam(): { session?: TeamSession; isGestor: boolean; loaded: boolean } {
+  const api = useApi();
+  const q = useQuery({ queryKey: ["teamMe"], queryFn: () => api.teamMe(), staleTime: Infinity });
+  return { session: q.data, isGestor: q.data?.role === "gestor", loaded: q.isSuccess };
+}
+
+/** With a personal sign-in, changes are recorded under that person's name; with the emergency key, the name typed on this device. */
 export function useAuthor(): [Author | undefined, (name: string) => void] {
   const [name, setName] = useStored(NAME_KEY);
+  const { session } = useTeam();
+  if (session?.accountId) return [{ name: session.name, accountId: session.accountId }, () => {}];
   return [name && name.trim().length >= 2 ? { name: name.trim() } : undefined, setName];
 }
 
@@ -40,6 +53,7 @@ export function AuthorField({ id }: { id: string }) {
   const [author, setName] = useAuthor();
   const [editing, setEditing] = useState(!author);
   const [draft, setDraft] = useState(author?.name ?? "");
+  if (author?.accountId) return <p className="small muted">Fica registado em nome de <strong>{author.name}</strong>.</p>;
   if (author && !editing) {
     return (
       <p className="small muted">

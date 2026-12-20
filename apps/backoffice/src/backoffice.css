@@ -129,3 +129,47 @@ body.bo-menu-open { overflow: hidden; }
 .rule--off { opacity: 0.75; }
 .rule__fields { display: grid; gap: 0.5rem 1rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); align-items: end; }
 .rule__channels { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+
+/* A link-looking button, for secondary ways in. */
+.bo-link { background: none; border: 0; padding: 0.4rem 0; font: inherit; color: var(--gn-ink); text-decoration: underline; text-underline-offset: 0.22em; cursor: pointer; min-height: 44px; }
+
+/* Pessoas com acesso */
+.equipa { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gn-space-s); }
+.equipa__pessoa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--gn-space-s); padding: var(--gn-space-m); background: var(--gn-surface); border: 1px solid var(--gn-line); border-radius: var(--gn-radius); }
+.equipa__pessoa p { margin: 0; }
+.bo-card { padding: var(--gn-space-m); background: var(--gn-surface); border: 1px solid var(--gn-line); border-radius: var(--gn-radius); }
+.alertas-cartao { border-color: var(--gn-ink); }
+.alertas-ok { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+
+/* Stock do gatil: big, calm cards that work with one thumb. */
+.stock-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gn-space-s); }
+.stock-artigo { background: var(--gn-surface); border: 1px solid var(--gn-line); border-left: 6px solid var(--gn-success, #2e7d32); border-radius: var(--gn-radius); padding: var(--gn-space-m); display: grid; gap: 0.5rem; }
+.stock-artigo--pouco { border-left-color: var(--gn-warning, #b26a00); }
+.stock-artigo--acabou { border-left-color: var(--gn-danger, #b3261e); }
+.stock-artigo--por-contar { border-left-color: var(--gn-line-strong, #999); }
+.stock-artigo p { margin: 0; }
+.stock-artigo__topo { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.stock-artigo__nome { font-size: 1.1rem; }
+.stock-artigo__qtd { font-size: 1.35rem; font-weight: 650; }
+.stock-artigo__botoes { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; }
+.stock-artigo__botoes .gn-btn { min-height: 3rem; }
+.stock-historico summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.stock-artigo__botoes { grid-template-columns: repeat(3, 1fr); }
+.stock-passo { display: grid; grid-template-columns: 3.5rem 1fr 3.5rem; gap: 0.5rem; align-items: end; }
+.stock-passo > .gn-btn { min-height: 3.25rem; font-size: 1.5rem; padding: 0; }
+.stock-passo .gn-input { text-align: center; font-size: 1.4rem; font-weight: 650; }
+
+/* Phones: the day-to-day pages as big tabs at the bottom, the rest in Menu. */
+.bo-tabbar { position: fixed; inset: auto 0 0 0; z-index: 20; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--gn-surface); border-top: 1px solid var(--gn-line); padding-bottom: env(safe-area-inset-bottom); }
+.bo-tabbar__item { display: grid; justify-items: center; gap: 0.15rem; padding: 0.5rem 0.25rem 0.6rem; min-height: 4rem; text-decoration: none; color: var(--gn-ink-soft); font-size: 0.85rem; font-weight: 600; }
+.bo-tabbar__item[aria-current="page"] { color: var(--gn-ink); }
+.bo-tabbar__item[aria-current="page"] .bo-tabbar__icon { background: var(--gn-accent); }
+.bo-tabbar__icon { position: relative; display: grid; place-items: center; width: 3.25rem; height: 2rem; border-radius: 1rem; }
+.bo-tabbar__count { position: absolute; top: -0.3rem; right: 0.1rem; min-width: 1.3rem; height: 1.3rem; border-radius: 1rem; background: var(--gn-ink); color: #fff; font-size: 0.75rem; display: grid; place-items: center; padding-inline: 0.25rem; }
+.bo-shell .bo-main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 64rem) {
+  .bo-tabbar { display: none; }
+  .bo-shell .bo-main { padding-bottom: var(--gn-space-xl); }
+}
+.stock-artigo__min { display: block; }
+.stock-rapido { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-block: 0.75rem; }

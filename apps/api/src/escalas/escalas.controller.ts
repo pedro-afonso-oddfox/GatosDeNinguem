@@ -21,7 +21,7 @@ import {
 } from "@gn/domain";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { AdminGuard } from "../common/admin.guard";
+import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
 import { volunteerIdFromPhone } from "../common/volunteer";
@@ -71,12 +71,14 @@ export class EscalasController {
   // ----- back office -----
 
   @Get("turnos")
+  @Voluntarios()
   @UseGuards(AdminGuard)
   shifts(@Query("de") from?: string, @Query("ate") to?: string) {
     return this.repo.listShifts({ from, to });
   }
 
   @Post("turnos")
+  @Voluntarios()
   @HttpCode(201)
   @UseGuards(AdminGuard)
   async createShift(@Body() body: unknown) {
@@ -87,6 +89,7 @@ export class EscalasController {
 
   /** "Todos os sábados das 10h às 12h": creates every shift in the series at once. */
   @Post("turnos/semanais")
+  @Voluntarios()
   @HttpCode(201)
   @UseGuards(AdminGuard)
   async createWeekly(@Body() body: unknown) {
@@ -102,6 +105,7 @@ export class EscalasController {
   }
 
   @Patch("turnos/:id")
+  @Voluntarios()
   @UseGuards(AdminGuard)
   async updateShift(@Param("id") id: string, @Body() body: unknown) {
     const current = await this.repo.getShift(id);
@@ -116,6 +120,7 @@ export class EscalasController {
   }
 
   @Delete("turnos/:id")
+  @Voluntarios()
   @HttpCode(204)
   @UseGuards(AdminGuard)
   async deleteShift(@Param("id") id: string) {
@@ -123,6 +128,7 @@ export class EscalasController {
   }
 
   @Post("turnos/:id/inscricoes")
+  @Voluntarios()
   @HttpCode(201)
   @UseGuards(AdminGuard)
   async addSignUp(@Param("id") id: string, @Body() body: unknown) {
@@ -136,6 +142,7 @@ export class EscalasController {
   }
 
   @Delete("turnos/:id/inscricoes/:volunteerId")
+  @Voluntarios()
   @UseGuards(AdminGuard)
   async removeSignUp(@Param("id") id: string, @Param("volunteerId") volunteerId: string) {
     const shift = await this.repo.getShift(id);
@@ -146,6 +153,7 @@ export class EscalasController {
   }
 
   @Post("turnos/:id/inscricoes/:volunteerId/presenca")
+  @Voluntarios()
   @UseGuards(AdminGuard)
   async markPresent(@Param("id") id: string, @Param("volunteerId") volunteerId: string) {
     const shift = await this.repo.getShift(id);
