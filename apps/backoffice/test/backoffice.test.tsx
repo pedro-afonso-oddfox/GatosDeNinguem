@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -233,6 +233,36 @@ describe("Finais felizes", () => {
     await screen.findByRole("button", { name: "Adicionar gato" });
     const lua = (await api.cats()).find((c) => c.name === "Lua")!;
     expect(lua.happyEnding).toEqual({ text: "A Lua já manda na casa toda.", adopterConsent: true, adopterName: "Família Lopes", adopterTown: "Darque" });
+  });
+
+  it("lets the team choose the adoption day, also one from the past", async () => {
+    const user = userEvent.setup();
+    const { api } = renderAt("/gatos");
+    await user.click(await screen.findByRole("button", { name: "Editar Lua" }));
+    const day = screen.getByLabelText("Adotada a");
+    expect(day).toHaveValue("2026-08-02");
+
+    // The calendar does not offer days after today.
+    expect(day.getAttribute("max")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    fireEvent.change(day, { target: { value: "2019-05-03" } });
+    await user.click(screen.getByRole("button", { name: "Guardar gato" }));
+    expect(await screen.findByText(/antes do dia em que chegou ao gatil/)).toBeInTheDocument();
+
+    fireEvent.change(day, { target: { value: "2025-05-03" } });
+    await user.click(screen.getByRole("button", { name: "Guardar gato" }));
+    await screen.findByRole("button", { name: "Adicionar gato" });
+    expect((await api.cats()).find((c) => c.name === "Lua")!.adoptedAt).toBe("2025-05-03T12:00:00.000Z");
+  });
+
+  it("keeps the adoption moment when the day is not changed", async () => {
+    const user = userEvent.setup();
+    const { api } = renderAt("/gatos");
+    await user.click(await screen.findByRole("button", { name: "Editar Bolacha" }));
+    expect(screen.getByLabelText("Adotada a")).toHaveValue("2026-09-14");
+    await user.click(screen.getByRole("button", { name: "Guardar gato" }));
+    await screen.findByRole("button", { name: "Adicionar gato" });
+    expect((await api.cats()).find((c) => c.name === "Bolacha")!.adoptedAt).toBe("2026-09-14T10:00:00.000Z");
   });
 
   it("opens a new cat already adopted, for a happy ending from before the new site", async () => {

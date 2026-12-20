@@ -90,6 +90,11 @@ describe("writes require the admin token", () => {
     expect(res.json().adoptedAt).toBeTruthy();
   });
 
+  it("keeps an adoption day chosen in the back office, also one from the past", async () => {
+    const res = await req({ method: "PATCH", url: "/cats/cat-2", headers: auth, payload: { status: "adotado", adoptedAt: "2021-05-03T12:00:00.000Z" } });
+    expect(res.json().adoptedAt).toBe("2021-05-03T12:00:00.000Z");
+  });
+
   it("remembers when a cat was first put up for adoption", async () => {
     const res = await req({ method: "PATCH", url: "/cats/cat-5", headers: auth, payload: { status: "para-adocao" } });
     const listedAt = res.json().listedAt;

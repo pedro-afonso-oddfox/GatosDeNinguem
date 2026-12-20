@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ageLabel, formatDate, formatMonthYear, statusLabel, type CatStatus, type InstagramDraft } from "@gn/domain";
+import { ageLabel, formatDate, formatMonthYear, lisbonDay, statusLabel, type CatStatus, type InstagramDraft } from "@gn/domain";
 import { Badge, Button, Checkbox, ChoiceList, Notice, TextArea, TextField } from "@gn/ui";
 import { InstagramDrafts } from "../components/InstagramDrafts";
 import { PhotoManager } from "../components/PhotoManager";
@@ -119,6 +119,8 @@ export function CatForm({ cat: saved, draft, prefill, origin, onClose, onSaved }
     // A new cat has usually just arrived; a cat from Instagram may have been at the gatil for a while.
     arrivedAt: saved ? saved.arrivedAt ?? "" : draft ? "" : new Date().toISOString().slice(0, 10),
     translations: cat?.translations as Translations | undefined,
+    // The day the family took the cat home. Today unless the team says otherwise (often an adoption from the past).
+    adoptedDay: cat?.adoptedAt ? lisbonDay(cat.adoptedAt) : lisbonDay(),
     happyText: cat?.happyEnding?.text ?? "",
     happyPhoto: cat?.happyEnding?.photo as AdjustedPhoto | undefined,
     adopterConsent: cat?.happyEnding?.adopterConsent ?? false,
@@ -142,12 +144,25 @@ export function CatForm({ cat: saved, draft, prefill, origin, onClose, onSaved }
     };
   };
 
+  /** Kept as it was when the day did not change; a day typed in is stored at noon, so it reads as that day in Lisbon. */
+  const adoptedAt = (): string | undefined => {
+    if (f.status !== "adotado") return cat?.adoptedAt;
+    if (cat?.adoptedAt && lisbonDay(cat.adoptedAt) === f.adoptedDay) return cat.adoptedAt;
+    // Adopted today: the server writes down the exact moment.
+    if (!cat?.adoptedAt && f.adoptedDay === lisbonDay()) return undefined;
+    return `${f.adoptedDay}T12:00:00.000Z`;
+  };
+  const adopted = f.sex === "femea" ? "Adotada" : "Adotado";
+
   const save = useMutation({
     mutationFn: async () => {
       if (f.photos.length === 0) throw new Error("Adicione pelo menos uma fotografia.");
       if (f.photos.some((p) => p.alt.trim().length < 3)) throw new Error("Escreva uma descrição curta em cada fotografia.");
       if (f.energy === "outro" && !f.energyNote.trim()) throw new Error("Descreva o feitio em «Outro feitio», ou escolha uma das outras opções.");
       if (f.energy === "outro" && f.energyNote.trim().length > 120) throw new Error("O «Outro feitio» tem de ter no máximo 120 caracteres.");
+      if (f.status === "adotado" && !f.adoptedDay) throw new Error(`Escolha o dia em que ${f.sex === "femea" ? "a" : "o"} ${f.name || "gato"} foi adotad${f.sex === "femea" ? "a" : "o"}.`);
+      if (f.status === "adotado" && f.adoptedDay > lisbonDay()) throw new Error("O dia da adoção não pode ser no futuro.");
+      if (f.status === "adotado" && f.arrivedAt && f.adoptedDay < f.arrivedAt) throw new Error("O dia da adoção é antes do dia em que chegou ao gatil. Confirme as duas datas.");
       if (f.status === "adotado" && f.happyPhoto && !f.happyText.trim()) throw new Error("Escreva umas palavras sobre o final feliz, ou tire a fotografia da família.");
       const input: CatInput = {
         slug: saved?.slug ?? slugify(f.name),
@@ -172,7 +187,7 @@ export function CatForm({ cat: saved, draft, prefill, origin, onClose, onSaved }
         seo: cat?.seo ?? {},
         arrivedAt: f.arrivedAt || undefined,
         listedAt: cat?.listedAt,
-        adoptedAt: cat?.adoptedAt,
+        adoptedAt: adoptedAt(),
         happyEnding: happyEnding(),
         translations: f.translations as CatInput["translations"],
       };
@@ -205,7 +220,7 @@ export function CatForm({ cat: saved, draft, prefill, origin, onClose, onSaved }
       <TextField
         id="c-arrived"
         label="Chegou ao gatil a"
-        hint={`Aparece no site como "No gatil desde…".${cat?.listedAt ? ` Para adoção desde ${formatDate(cat.listedAt)}.` : ""}${cat?.adoptedAt ? ` Adotad${cat.sex === "femea" ? "a" : "o"} a ${formatDate(cat.adoptedAt)}.` : ""}`}
+        hint={`Aparece no site como "No gatil desde…".${cat?.listedAt ? ` Para adoção desde ${formatDate(cat.listedAt)}.` : ""}`}
         type="date"
         value={f.arrivedAt}
         onChange={(e) => set("arrivedAt", e.target.value)}
@@ -229,6 +244,15 @@ export function CatForm({ cat: saved, draft, prefill, origin, onClose, onSaved }
         <section className="gn-stack gn-stack--s happy-ending" aria-labelledby="c-happy">
           <h2 id="c-happy">Final feliz</h2>
           <p className="small muted">Aparece no site em «Finais felizes» e na página d{f.sex === "femea" ? "a" : "o"} {f.name || "gato"}. Sem texto, o site mostra o resumo e a primeira fotografia.</p>
+          <TextField
+            id="c-adopted"
+            label={`${adopted} a`}
+            hint="O dia em que foi para casa da família. Pode ser uma data antiga. Os finais felizes aparecem no site do mais recente para o mais antigo."
+            type="date"
+            max={lisbonDay()}
+            value={f.adoptedDay}
+            onChange={(e) => set("adoptedDay", e.target.value)}
+          />
           <TextArea id="c-happy-text" label="Como está agora?" hint="Por exemplo: a Mia já dorme no sofá e manda beijinhos a todos os voluntários." rows={3} value={f.happyText} onChange={(e) => set("happyText", e.target.value)} />
           <SinglePhoto label={`Fotografia d${f.sex === "femea" ? "a" : "o"} ${f.name || "gato"} com a nova família (opcional)`} value={f.happyPhoto} onChange={(p) => set("happyPhoto", p)} previews={HAPPY_ENDING_PREVIEWS} />
           <TextField id="c-adopter-name" label="Nome de quem adotou (opcional)" value={f.adopterName} onChange={(e) => set("adopterName", e.target.value)} />
