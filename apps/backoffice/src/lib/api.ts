@@ -36,6 +36,7 @@ export interface Api extends PatinhasApi, CuidadosApi, LojaApi, AlertasApi, Equi
   setFosterApplicationStatus(id: string, status: StoredFosterApplication["status"]): Promise<StoredFosterApplication>;
   sponsorships(): Promise<(Sponsorship & { needsUpdate: boolean })[]>;
   saveSponsorship(s: Partial<Sponsorship> & Omit<Sponsorship, "id">): Promise<Sponsorship>;
+  closeSponsorship(id: string, action: "recusar" | "remover", by?: string): Promise<Sponsorship>;
   sponsorLetters(catSlug?: string): Promise<SponsorLetter[]>;
   /** Goes to every godparent of the cat: on their page on the site, and by email. */
   sendSponsorLetter(input: SponsorLetterInput & { by: Author }): Promise<{ letter: SponsorLetter; sponsors: number; emailed: number }>;
@@ -109,6 +110,7 @@ export function httpApi(baseUrl: string, token: string): Api {
     setFosterApplicationStatus: (id, status) => call("PATCH", `/escalas/familias-temporarias/candidaturas/${id}`, { status }),
     sponsorships: () => call("GET", "/escalas/padrinhos"),
     saveSponsorship: (s) => call("POST", "/escalas/padrinhos", s),
+    closeSponsorship: (id, action, by) => call("POST", `/escalas/padrinhos/${encodeURIComponent(id)}/${action}`, by ? { by } : {}),
     sponsorLetters: (catSlug) => call("GET", `/escalas/padrinhos/novidades${catSlug ? `?gato=${encodeURIComponent(catSlug)}` : ""}`),
     sendSponsorLetter: (input) => call("POST", "/escalas/padrinhos/novidades", input),
     cats: () => call("GET", "/cats"),

@@ -141,6 +141,36 @@ describe("Escalas", () => {
     expect(api.sendSponsorLetter).toHaveBeenCalledWith({ catSlug: "tobias", text: "O Tobias ganhou peso e anda muito brincalhão.", by: { name: "Rui Sousa" } });
   });
 
+  it("turns down a request to sponsor and removes a godparent, after asking to be sure", async () => {
+    const user = userEvent.setup();
+    const sure = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { api } = renderAt("/escalas");
+    await user.click(await screen.findByRole("tab", { name: "Padrinhos" }));
+    await user.click(await screen.findByRole("button", { name: "Recusar pedido Carla Dias" }));
+    expect(sure).toHaveBeenLastCalledWith(expect.stringContaining("Recusar o pedido de Carla Dias"));
+    expect(vi.mocked(api.closeSponsorship).mock.calls.at(-1)!.slice(0, 2)).toEqual(["sp-9", "recusar"]);
+    expect(await screen.findByText("Pedido recusado")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/quer apadrinhar/)).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Remover padrinho Ana Ribeiro" }));
+    expect(sure).toHaveBeenLastCalledWith(expect.stringContaining("O débito mensal no banco também para."));
+    expect(vi.mocked(api.closeSponsorship).mock.calls.at(-1)!.slice(0, 2)).toEqual(["sp-3", "remover"]);
+    expect(await screen.findByText("Padrinho removido")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remover padrinho Ana Ribeiro" })).not.toBeInTheDocument());
+    expect(screen.getByText("Pedidos recusados e padrinhos removidos (2)")).toBeInTheDocument();
+    sure.mockRestore();
+  });
+
+  it("keeps a godparent when the team says no to the question", async () => {
+    const user = userEvent.setup();
+    const sure = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { api } = renderAt("/escalas");
+    await user.click(await screen.findByRole("tab", { name: "Padrinhos" }));
+    await user.click(await screen.findByRole("button", { name: "Remover padrinho Marta Gomes" }));
+    expect(api.closeSponsorship).not.toHaveBeenCalled();
+    sure.mockRestore();
+  });
+
   it("lists people who asked to be a foster family, and the team marks the call", async () => {
     const user = userEvent.setup();
     const { api } = renderAt("/escalas");

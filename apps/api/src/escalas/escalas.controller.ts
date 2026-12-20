@@ -268,4 +268,24 @@ export class EscalasController {
     const input = parseBody(sponsorshipSchema.extend({ id: sponsorshipSchema.shape.id.optional() }), body);
     return this.repo.saveSponsorship({ ...input, id: input.id ?? randomUUID() });
   }
+
+  /** "Recusar": the team turns down a request made on the site. It leaves the list; nothing is charged. */
+  @Post("padrinhos/:id/recusar")
+  @HttpCode(200)
+  @UseGuards(AdminGuard)
+  async refuseSponsorship(@Param("id") id: string, @Body() body: unknown) {
+    const { by } = parseBody(closeSponsorshipSchema, body ?? {});
+    return this.sponsors.close(id, "recusado", by);
+  }
+
+  /** "Remover": ends a godparent's sponsorship. A monthly debit stops at the bank too. */
+  @Post("padrinhos/:id/remover")
+  @HttpCode(200)
+  @UseGuards(AdminGuard)
+  async removeSponsorship(@Param("id") id: string, @Body() body: unknown) {
+    const { by } = parseBody(closeSponsorshipSchema, body ?? {});
+    return this.sponsors.close(id, "removido", by);
+  }
 }
+
+const closeSponsorshipSchema = z.object({ by: z.string().trim().max(120).optional() });

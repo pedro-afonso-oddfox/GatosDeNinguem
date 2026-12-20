@@ -24,6 +24,8 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
   let shifts: Shift[] = structuredClone(seedShifts);
   let cats = structuredClone(seedCats);
   let letters: SponsorLetter[] = structuredClone(seedSponsorLetters);
+  // A request made on the site, waiting for the team, next to the seed godparents.
+  let sponsors = [...structuredClone(seedSponsorships), { id: "sp-9", catSlug: "mia", sponsorName: "Carla Dias", email: "carla@exemplo.pt", monthlyAmount: 8, startDate: "2026-10-30", active: false, pending: true, payment: "transferencia" as const }];
   let pages = structuredClone(seedPages);
   let redirects = structuredClone(seedRedirects);
   const fosterApplications = structuredClone(seedFosterApplications);
@@ -138,8 +140,14 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
       a.status = status;
       return a;
     },
-    sponsorships: async () => seedSponsorships.map((s) => ({ ...s, needsUpdate: s.id === "sp-1" })),
-    saveSponsorship: async (s) => ({ ...s, id: s.id ?? id() }),
+    sponsorships: async () => sponsors.map((s) => ({ ...s, needsUpdate: s.id === "sp-1" })),
+    saveSponsorship: async (s) => { const saved = { ...s, id: s.id ?? id() }; sponsors = [...sponsors.filter((x) => x.id !== saved.id), saved]; return saved; },
+    closeSponsorship: vi.fn(async (sid: string, action: "recusar" | "remover", by?: string) => {
+      const s = sponsors.find((x) => x.id === sid)!;
+      const closed = { ...s, active: false, pending: false, closed: { reason: action === "recusar" ? "recusado" as const : "removido" as const, at: now.toISOString(), ...(by ? { by } : {}) } };
+      sponsors = sponsors.map((x) => (x.id === sid ? closed : x));
+      return closed;
+    }),
     sponsorLetters: async (slug) => letters.filter((l) => !slug || l.catSlug === slug),
     sendSponsorLetter: vi.fn(async ({ by, ...input }) => {
       const letter = { ...input, id: id(), catName: cats.find((c) => c.slug === input.catSlug)?.name ?? input.catSlug, by, createdAt: now.toISOString() };

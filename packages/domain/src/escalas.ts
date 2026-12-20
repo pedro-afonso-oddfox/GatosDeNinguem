@@ -179,6 +179,8 @@ export const sponsorshipSchema = z.object({
   payment: sponsorPaymentSchema.optional(),
   debit: sponsorDebitSchema.optional(),
   emailUpdates: sponsorEmailUpdatesSchema.optional(),
+  /** The team turned down the request ("recusado") or ended the sponsorship ("removido") in the back office. */
+  closed: z.object({ reason: z.enum(["recusado", "removido"]), at: z.string().datetime(), by: z.string().optional() }).optional(),
 });
 export type Sponsorship = z.infer<typeof sponsorshipSchema>;
 
