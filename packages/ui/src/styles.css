@@ -493,3 +493,11 @@ button.gn-cal__day:hover { box-shadow: inset 0 0 0 2px var(--gn-ink); }
   .gn-cal__day--open .gn-cal__short { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--gn-ink); color: #fff; }
   .gn-cal__day--mine .gn-cal__short { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--gn-accent); color: var(--gn-ink); }
 }
+
+/* InstallApp: offer to put a web app on the home screen. */
+.gn-install { display: flex; gap: var(--gn-space-m); align-items: flex-start; background: var(--gn-surface); border: 1px solid var(--gn-line); border-radius: var(--gn-radius); padding: var(--gn-space-m); }
+.gn-install__icon { flex: none; width: 3rem; height: 3rem; border-radius: 0.75rem; box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); }
+.gn-install__body { display: grid; gap: 0.5rem; justify-items: start; }
+.gn-install__title { font-size: var(--gn-text-l, 1.1rem); }
+.gn-install__intro { color: var(--gn-ink-soft); margin: 0; }
+.gn-install__steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.25rem; }

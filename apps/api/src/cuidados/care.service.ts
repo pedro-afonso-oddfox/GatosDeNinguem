@@ -72,7 +72,8 @@ export class CareService {
   }
 
   /** Records a dose once; closes any help request for it and tells everyone it is solved. */
-  async giveDose(med: Medication, date: string, time: string, by: Author) {
+  /** `givenAt`: the moment it was given, from a phone that was offline; kept only if it is within the last 12 hours. */
+  async giveDose(med: Medication, date: string, time: string, by: Author, givenAt?: string) {
     const already = (await this.repo.listDoses({ from: date, to: date })).find((d) => d.medicationId === med.id && d.time === time);
     if (already) {
       const at = lisbonNow(new Date(already.givenAt)).time;
@@ -80,7 +81,7 @@ export class CareService {
     }
     let dose;
     try {
-      dose = await this.repo.saveDose({ id: randomUUID(), medicationId: med.id, catId: med.catId, date, time, givenAt: this.now().toISOString(), by });
+      dose = await this.repo.saveDose({ id: randomUUID(), medicationId: med.id, catId: med.catId, date, time, givenAt: offlineMoment(givenAt, this.now()), by });
     } catch {
       // Two people pressed at the same moment: the database keeps only one.
       throw new ConflictException("Esta dose acabou de ser dada por outra pessoa. Não dê outra vez.");
@@ -160,4 +161,11 @@ export class CareService {
     }
     if (recipients.length) await send(recipients, alert).catch((err) => console.error("Could not notify volunteers", err));
   }
+}
+
+/** A time sent later by a phone without network, if believable (past, at most 12 hours ago); otherwise now. */
+export function offlineMoment(givenAt: string | undefined, now: Date): string {
+  const at = givenAt ? Date.parse(givenAt) : NaN;
+  const ok = Number.isFinite(at) && at <= now.getTime() + 60_000 && now.getTime() - at <= 12 * 3_600_000;
+  return ok ? new Date(Math.min(at, now.getTime())).toISOString() : now.toISOString();
 }

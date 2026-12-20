@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { freeSpots, lisbonNow } from "@gn/domain";
-import { Button, Grid, Notice, StatTile } from "@gn/ui";
+import { Button, Grid, InstallApp, Notice, StatTile } from "@gn/ui";
 import { useApi } from "../lib/api";
 import { addDays, dayLabel, lisbonToUtc, timeLabel } from "../lib/dates";
 import { useUnreadAlerts } from "../lib/equipa";
@@ -71,6 +71,7 @@ export function HojePage({ today = new Date() }: { today?: Date }) {
         </Grid>
         <div><Button href="/pedidos" variant="secondary">Ver todos os pedidos</Button></div>
       </section>
+      <InstallApp appName="Gestão GN" icon="/icon-192.png" intro="Abra a gestão com um toque no ecrã principal, como qualquer app. Não precisa da Play Store nem da App Store, e continua a abrir também no navegador." />
     </div>
   );
 }

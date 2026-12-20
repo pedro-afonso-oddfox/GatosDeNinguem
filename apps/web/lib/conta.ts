@@ -26,6 +26,7 @@ import {
   type PatinhasEntry,
   type Redemption,
 } from "@gn/domain";
+import { forgetGatil } from "./sincronizar";
 import { features } from "./features";
 
 /** The helper's page as the site shows it, with what is switched on. */
@@ -57,7 +58,7 @@ const WHO_EVENT = "gn-conta-change";
 export function rememberSignedIn(account: Pick<Account, "name"> | null) {
   try {
     if (account) localStorage.setItem(WHO_KEY, JSON.stringify({ name: account.name }));
-    else localStorage.removeItem(WHO_KEY);
+    else { localStorage.removeItem(WHO_KEY); forgetGatil(); }
   } catch { /* storage unavailable */ }
   window.dispatchEvent(new Event(WHO_EVENT));
 }

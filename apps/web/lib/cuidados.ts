@@ -30,17 +30,22 @@ import {
 } from "@gn/domain";
 import { rememberSignedIn, type Failure, type Result } from "./conta";
 import { preparePhoto } from "./fotos";
+import { enqueue, flush, readSnapshot, saveSnapshot, withPending, type NewPending, type Pending, type SendResult } from "./sincronizar";
 
 /**
  * "No gatil" in the volunteer's own area: the cats of their shift, how to look after each one,
  * help requests and notifications. Two versions, like the account: the real API and an in-browser demo.
  */
 export type DoseRef = { medicationId: string; date: string; time: string };
+/** `queued`: no network, so it was kept on the phone and goes out when the network returns. */
+type Done = Result<object> & { queued?: boolean };
 export type PrefsInput = Pick<CareNotificationPrefs, "muteAll" | "mutedKinds" | "mutedCats">;
-type Done = Result<object>;
 
 export interface CuidadosClient {
-  overview(): Promise<VolunteerCare | null>;
+  /** `offlineSince`: shown from the copy on the phone, saved at that time, because there is no network. */
+  overview(): Promise<(VolunteerCare & { offlineSince?: string }) | null>;
+  /** Sends what was done without network. */
+  sync(): Promise<{ sent: number; failed: { label: string; message: string }[] }>;
   /** The count next to the name in the header. */
   summary(): Promise<{ volunteer: boolean; unread: number } | null>;
   giveDose(dose: DoseRef): Promise<Done>;
@@ -69,7 +74,7 @@ const ok: Done = { ok: true };
 // ----- real API -----
 
 function httpClient(): CuidadosClient {
-  async function call(method: string, path: string, body?: unknown): Promise<Done> {
+  async function call(method: string, path: string, body?: unknown): Promise<Done & { offline?: boolean }> {
     try {
       const res = await fetch(`/api/conta/eu/cuidados${path}`, {
         method,
@@ -81,26 +86,50 @@ function httpClient(): CuidadosClient {
       const data = (await res.json().catch(() => ({}))) as { message?: string; issues?: Issue[] };
       return fail(data.message ?? "Não foi possível guardar. Tente outra vez.", data.issues ?? []);
     } catch {
-      return fail(OFFLINE);
+      return { ...fail(OFFLINE), offline: true };
     }
+  }
+  const send = async (p: Pending): Promise<SendResult> => {
+    const path = p.kind === "dose" ? "/tomas" : p.kind === "cantGive" ? "/nao-consigo" : "/notas";
+    const r = await call("POST", path, p.payload);
+    return r.ok ? { ok: true } : { ok: false, offline: r.offline, message: r.message };
+  };
+  /** Tries now; without network keeps it on the phone and says so. */
+  async function orLater(item: NewPending): Promise<Done> {
+    const r = await send({ ...item, id: "agora", at: item.at ?? new Date().toISOString() } as Pending);
+    if (r.ok) return ok;
+    if (!r.offline) return fail(r.message);
+    enqueue(item);
+    return { ok: true, queued: true };
   }
   return {
     async overview() {
-      const res = await fetch("/api/conta/eu/cuidados", { credentials: "same-origin" });
-      if (res.status === 401) return null;
-      if (!res.ok) throw new Error("Erro");
-      return (await res.json()) as VolunteerCare;
+      await flush(send);
+      try {
+        const res = await fetch("/api/conta/eu/cuidados", { credentials: "same-origin" });
+        if (res.status === 401) return null;
+        if (!res.ok) throw new Error("Erro");
+        const care = (await res.json()) as VolunteerCare;
+        saveSnapshot(care);
+        return withPending(care);
+      } catch (e) {
+        // No network (or the server is down): the last shift seen on this phone, with what is waiting to be sent.
+        const last = readSnapshot();
+        if (!last) throw e;
+        return { ...withPending(last.care), offlineSince: last.savedAt };
+      }
     },
+    sync: () => flush(send),
     async summary() {
       const res = await fetch("/api/conta/eu/cuidados/resumo", { credentials: "same-origin" });
       return res.ok ? ((await res.json()) as { volunteer: boolean; unread: number }) : null;
     },
-    giveDose: (dose) => call("POST", "/tomas", dose),
-    cantGive: (input) => call("POST", "/nao-consigo", input),
+    giveDose: (dose) => orLater({ kind: "dose", label: "dose marcada como dada", payload: { ...dose, givenAt: new Date().toISOString() } }),
+    cantGive: (input) => orLater({ kind: "cantGive", label: "pedido de ajuda", payload: input }),
     acceptTask: (id) => call("POST", `/tarefas/${encodeURIComponent(id)}/aceitar`),
     joinShift: (id) => call("POST", `/turnos/${encodeURIComponent(id)}`),
     releaseTask: (id) => call("POST", `/tarefas/${encodeURIComponent(id)}/devolver`),
-    addNote: (note) => call("POST", "/notas", note),
+    addNote: (note) => orLater({ kind: "note", label: "comentário", payload: note }),
     async uploadPhoto(file) {
       let photo;
       try { photo = await preparePhoto(file); } catch (e) { return fail((e as Error).message); }
@@ -239,6 +268,8 @@ function demoClient(): CuidadosClient {
       const c = context();
       return c.account ? view(c) : null;
     },
+    /** The demo lives in this browser: nothing to send. */
+    async sync() { return { sent: 0, failed: [] }; },
     async summary() {
       const c = context();
       return c.account ? view(c) : null;
