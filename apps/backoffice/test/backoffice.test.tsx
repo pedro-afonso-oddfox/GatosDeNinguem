@@ -195,6 +195,40 @@ describe("Gatos", () => {
   });
 });
 
+describe("Finais felizes", () => {
+  it("edits an adopted cat's happy ending and only shows the family's name with their permission", async () => {
+    const user = userEvent.setup();
+    const { api, container } = renderAt("/gatos");
+    await user.click(await screen.findByRole("button", { name: "Editar Lua" }));
+    expect(screen.getByRole("heading", { name: "Final feliz" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Como está agora?")).toHaveValue("A Lua passa as tardes ao sol na janela da sala. Foi a melhor decisão que tomámos.");
+    expect(screen.getByText(/Sem esta autorização/)).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+
+    const text = screen.getByLabelText("Como está agora?");
+    await user.clear(text);
+    await user.type(text, "A Lua já manda na casa toda.");
+    const name = screen.getByLabelText("Nome de quem adotou (opcional)");
+    await user.clear(name);
+    await user.type(name, "Família Lopes");
+    await user.type(screen.getByLabelText("Terra (opcional)"), "Darque");
+    await user.click(screen.getByLabelText("A família autorizou mostrar o nome e a terra no site"));
+    await user.click(screen.getByRole("button", { name: "Guardar gato" }));
+    await screen.findByRole("button", { name: "Adicionar gato" });
+    const lua = (await api.cats()).find((c) => c.name === "Lua")!;
+    expect(lua.happyEnding).toEqual({ text: "A Lua já manda na casa toda.", adopterConsent: true, adopterName: "Família Lopes", adopterTown: "Darque" });
+  });
+
+  it("only asks for a happy ending once the cat is adopted", async () => {
+    const user = userEvent.setup();
+    renderAt("/gatos");
+    await user.click(await screen.findByRole("button", { name: "Editar Carvão" }));
+    expect(screen.queryByRole("heading", { name: "Final feliz" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Já foi adotado" }));
+    expect(screen.getByRole("heading", { name: "Final feliz" })).toBeInTheDocument();
+  });
+});
+
 describe("Gatos do Instagram", () => {
   it("turns a post into a draft, fills the form from its text and saves it once checked", async () => {
     const user = userEvent.setup();
