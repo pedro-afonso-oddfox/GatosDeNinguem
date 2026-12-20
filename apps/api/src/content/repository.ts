@@ -3,7 +3,7 @@ import type { Appointment, CareAlert, CareNotificationPrefs, CareTask, CatCare, 
 import type { FosterPlacement, Shift, SponsorLetter, Sponsorship, StoredFosterApplication } from "@gn/domain";
 import type { Product, ShopOrder, ShopSettings, ShopSpending, StoredItemDonation } from "@gn/domain";
 import type { CatAlertSent, CatAlertSubscriber } from "@gn/domain";
-import type { ChatLedger, InstagramInbox, SocialRules } from "@gn/domain";
+import type { ChatLedger, ConfirmationTemplates, InstagramInbox, SocialRules } from "@gn/domain";
 import type { AdoptionInterest, Cat, Impact, NewsletterSignup, Page, Partner, PartnerApplication, Post, Promotion, Redirect, SeoSettings } from "@gn/domain";
 
 export type StoredAdoptionInterest = AdoptionInterest & { id: string; receivedAt: string };
@@ -65,6 +65,9 @@ export interface ContentRepository {
   getChatLedger(): Promise<ChatLedger>;
   saveChatLedger(ledger: ChatLedger): Promise<ChatLedger>;
   /** Cat drafts made from the association's Instagram posts, waiting for the team (Gatos › Do Instagram). */
+  /** The automatic "recebemos o seu pedido" emails (defaults filled in). */
+  getConfirmationTemplates(): Promise<ConfirmationTemplates>;
+  saveConfirmationTemplates(t: ConfirmationTemplates): Promise<ConfirmationTemplates>;
   getInstagramInbox(): Promise<InstagramInbox>;
   saveInstagramInbox(inbox: InstagramInbox): Promise<InstagramInbox>;
   savePromotion(p: Promotion): Promise<Promotion>;

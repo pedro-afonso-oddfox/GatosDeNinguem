@@ -1,9 +1,9 @@
 import { crossSiteRequest, forbiddenCrossSite, visitorHeaders } from "@/lib/api-proxy";
-import { adoptionInterestSchema, contactMessageSchema, fosterApplicationSchema, itemDonationSchema, newsletterSignupSchema, partnerApplicationSchema, sponsorshipRequestSchema } from "@gn/domain";
+import { confirmationLang, adoptionInterestSchema, contactMessageSchema, fosterApplicationSchema, itemDonationSchema, newsletterSignupSchema, partnerApplicationSchema, sponsorshipRequestSchema } from "@gn/domain";
 
 /**
  * Same-origin endpoint for the public forms. Validates with the shared schemas,
- * then forwards to the API. Without API_URL (demo mode) it only validates.
+ * then forwards to the API, with the page's language so the confirmation email is in it. Without API_URL (demo mode) it only validates.
  */
 const forms = {
   adocao: { schema: adoptionInterestSchema, path: "/adoptions/interest" },
@@ -33,7 +33,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ kin
   if (!api) return Response.json({ ok: true, demo: true }, { status: 201 });
   let res: Response;
   try {
-    res = await fetch(`${api}${form.path}`, { method: "POST", headers: { ...visitorHeaders(request), "content-type": "application/json" }, body: JSON.stringify(parsed.data) });
+    res = await fetch(`${api}${form.path}`, { method: "POST", headers: { ...visitorHeaders(request), "content-type": "application/json" }, body: JSON.stringify({ ...parsed.data, lang: confirmationLang(body?.lang) }) });
   } catch {
     return Response.json({ message: "Não foi possível enviar agora. Tente daqui a pouco." }, { status: 502 });
   }

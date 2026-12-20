@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { AdminGuard } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
-import { notifyAssociation } from "../common/association-mail";
+import { confirmRequester, notifyAssociation } from "../common/association-mail";
 
 const bestTimeLabel = { manha: "De manhã", tarde: "À tarde", noite: "À noite", qualquer: "A qualquer hora" } as const;
 
@@ -29,6 +29,7 @@ export class AdoptionsController {
       ["Melhor hora para ligar", bestTimeLabel[interest.bestTime]],
       ["Mensagem", interest.message],
     ], interest.email);
+    await confirmRequester(this.options, "adocao", body, interest.email, { nome: interest.name, gato: cat?.name });
     return { ok: true };
   }
 

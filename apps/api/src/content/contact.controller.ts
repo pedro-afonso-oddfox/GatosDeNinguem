@@ -1,9 +1,12 @@
-import { Body, Controller, Get, HttpCode, Inject, Logger, Post, ServiceUnavailableException, UseGuards } from "@nestjs/common";
-import { contactMessageSchema, contactTopics, type ContactMessage } from "@gn/domain";
+import { Body, ConflictException, Controller, Get, HttpCode, Inject, Logger, NotFoundException, Param, Post, Put, ServiceUnavailableException, UseGuards } from "@nestjs/common";
+import {
+  confirmationEmail, confirmationKinds, confirmationTemplatesSchema, contactMessageSchema, contactTopicLabels, contactTopics, confirmationLang,
+  translationLangs, type ConfirmationKind, type ConfirmationTemplates, type ContactMessage,
+} from "@gn/domain";
 import { API_OPTIONS, type ApiOptions, type ContactRecipients, type OutgoingEmail } from "../common/options";
 import { parseBody } from "../common/validation";
 import { AdminGuard } from "../common/admin.guard";
-import { DEFAULT_CONTACT_RECIPIENTS } from "../common/association-mail";
+import { confirmRequester, DEFAULT_CONTACT_RECIPIENTS } from "../common/association-mail";
 
 export { DEFAULT_CONTACT_RECIPIENTS };
 
@@ -33,6 +36,8 @@ export class ContactController {
       this.logger.error(`Falhou o envio da mensagem de contacto: ${(err as Error).message}`);
       throw new ServiceUnavailableException("Não foi possível enviar a mensagem agora. Tente daqui a pouco.");
     }
+    const lang = confirmationLang((body as Record<string, unknown>).lang);
+    await confirmRequester(this.options, "contacto", body, message.email, { nome: message.name, assunto: contactTopicLabels[lang][message.topic] });
     return { ok: true };
   }
 
@@ -65,6 +70,66 @@ export class ContactController {
     return { ok: true, to: r.to, cc: r.cc ?? [] };
   }
 }
+
+/** The automatic "recebemos o seu pedido" emails, one per kind of request and language, edited in Avisos. */
+@Controller("contacto/confirmacoes")
+@UseGuards(AdminGuard)
+export class ConfirmationsController {
+  private readonly logger = new Logger("Confirmações");
+  constructor(@Inject(API_OPTIONS) private readonly options: ApiOptions) {}
+
+  @Get()
+  async list() {
+    return { templates: await this.options.repository.getConfirmationTemplates(), translator: this.options.translator?.name ?? null };
+  }
+
+  /**
+   * Saves the texts. With a translator set up, a language the team left as it was is translated again from the
+   * Portuguese they changed; a language they edited by hand is kept.
+   */
+  @Put()
+  async save(@Body() body: unknown) {
+    const next = parseBody(confirmationTemplatesSchema, body);
+    const previous = await this.options.repository.getConfirmationTemplates();
+    const translator = this.options.translator;
+    if (translator) {
+      for (const kind of confirmationKinds) {
+        const was = previous[kind], now = next[kind];
+        if (was.pt.subject === now.pt.subject && was.pt.body === now.pt.body) continue;
+        for (const lang of translationLangs) {
+          if (now[lang].subject !== was[lang].subject || now[lang].body !== was[lang].body) continue;
+          try {
+            const [subject, text] = await translator.translate([now.pt.subject, now.pt.body], lang, ["{nome}", "{gato}", "{assunto}", "Gatos de Ninguém"]);
+            now[lang] = { subject: subject ?? now[lang].subject, body: text ?? now[lang].body };
+          } catch (err) {
+            this.logger.warn(`Tradução de "${kind}" para ${lang} falhou: ${(err as Error).message}`);
+          }
+        }
+      }
+    }
+    return this.options.repository.saveConfirmationTemplates(next as ConfirmationTemplates);
+  }
+
+  /** Sends one example, with made-up details, to the association's inbox, so the team sees what people get. */
+  @Post(":kind/exemplo")
+  @HttpCode(201)
+  async example(@Param("kind") kind: string, @Body() body: unknown) {
+    if (!(confirmationKinds as readonly string[]).includes(kind)) throw new NotFoundException("Tipo de pedido desconhecido.");
+    if (!this.options.sendEmail) throw new ServiceUnavailableException("O envio de emails não está ligado: falta a chave RESEND_API_KEY no servidor da API.");
+    const lang = confirmationLang(body && typeof body === "object" ? (body as Record<string, unknown>).lang : undefined);
+    const r = this.options.contactRecipients ?? DEFAULT_CONTACT_RECIPIENTS;
+    const text = confirmationEmail(await this.options.repository.getConfirmationTemplates(), kind as ConfirmationKind, lang, exampleValues(lang));
+    if (!text) throw new ConflictException("Este email está desligado. Ligue-o para enviar um exemplo.");
+    try {
+      await this.options.sendEmail([{ to: r.to, subject: `[Exemplo] ${text.subject}`, text: text.body }]);
+    } catch (err) {
+      throw new ServiceUnavailableException(`O email não saiu. ${(err as Error).message}`);
+    }
+    return { ok: true, to: r.to };
+  }
+}
+
+const exampleValues = (lang: ReturnType<typeof confirmationLang>) => ({ nome: "Maria", gato: "Tobias", assunto: contactTopicLabels[lang].adocao });
 
 export function contactEmail(m: ContactMessage, recipients: ContactRecipients): OutgoingEmail {
   const topic = contactTopics[m.topic];

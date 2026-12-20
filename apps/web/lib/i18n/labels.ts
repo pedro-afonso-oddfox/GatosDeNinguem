@@ -3,7 +3,7 @@ import {
   adoptionSteps as ptAdoptionSteps,
   alertAgeGroupLabel as ptAlertAgeGroupLabel,
   catFilters as ptCatFilters,
-  contactTopics as ptContactTopics,
+  contactTopicLabels,
   datesIn,
   helpActions as ptHelpActions,
   partnerCategoryLabel as ptPartnerCategoryLabel,
@@ -183,12 +183,7 @@ export function describeAlertFilters(lang: Lang, f: CatAlertFilters): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export const contactTopics: Tr<Record<ContactTopic, string>> = {
-  pt: ptContactTopics,
-  en: { geral: "General question", adocao: "Adoption", ajudar: "Donations, volunteering and sponsorship", loja: "Charity shop (donations with a gift)", reclamacao: "Complaint", dados: "My personal data (GDPR)", imprensa: "Press and partnerships" },
-  es: { geral: "Pregunta general", adocao: "Adopción", ajudar: "Donativos, voluntariado y apadrinamiento", loja: "Tienda solidaria (donativos con regalo)", reclamacao: "Reclamación", dados: "Mis datos personales (RGPD)", imprensa: "Prensa y colaboraciones" },
-  fr: { geral: "Question générale", adocao: "Adoption", ajudar: "Dons, bénévolat et parrainage", loja: "Boutique solidaire (dons avec cadeau)", reclamacao: "Réclamation", dados: "Mes données personnelles (RGPD)", imprensa: "Presse et partenariats" },
-};
+export const contactTopics: Tr<Record<ContactTopic, string>> = contactTopicLabels;
 
 export const postCategoryLabel: Tr<Record<PostCategory, string>> = {
   pt: ptPostCategoryLabel,

@@ -245,3 +245,15 @@ body.bo-menu-open { overflow: hidden; }
 .instagram__caption { white-space: pre-line; overflow-wrap: anywhere; }
 .instagram__item .instagram__caption { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .instagram__actions { display: grid; gap: 0.5rem; }
+
+/* Avisos › Emails de confirmação: one row per kind of request, opening its editor. */
+.bo-confirmations { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.bo-confirmations > li { background: var(--gn-surface, #fff); border-radius: .75rem; box-shadow: 0 1px 3px rgb(0 0 0 / .08); }
+.bo-confirmations__head { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: .15rem; width: 100%; padding: .85rem 1rem; }
+.bo-confirmations__head:focus-visible { outline: 3px solid var(--gn-focus, #111); outline-offset: 2px; border-radius: .75rem; }
+.bo-confirmations__head::after { content: "Abrir ›"; font-size: .85rem; color: var(--gn-muted, #666); }
+.bo-confirmations__head[aria-expanded="true"]::after { content: "Fechar"; }
+.bo-confirmations__body { padding: 0 1rem 1rem; }
+.bo-confirmations__langs, .bo-confirmations__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.bo-confirmations__preview { background: #f6f4f1; border-radius: .5rem; padding: .75rem 1rem; }
+.bo-confirmations__text { white-space: pre-line; margin: 0; }

@@ -26,7 +26,7 @@ import { z } from "zod";
 import { AdminGuard, Voluntarios } from "../common/admin.guard";
 import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { parseBody } from "../common/validation";
-import { notifyAssociation } from "../common/association-mail";
+import { confirmRequester, notifyAssociation } from "../common/association-mail";
 import { TranslationService } from "../traducao/translation.service";
 
 const isBot = (body: unknown) => !!(body && typeof body === "object" && (body as Record<string, unknown>).website_url);
@@ -83,6 +83,7 @@ export class LojaController {
       ["Email", input.email],
       ["Onde vive", input.town],
     ], input.email);
+    await confirmRequester(this.options, "doacao-loja", body, input.email, { nome: input.name });
     return { ok: true };
   }
 

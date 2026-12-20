@@ -1,4 +1,4 @@
-import type { CatAlertSent, CatAlertSubscriber } from "@gn/domain";
+import type { CatAlertSent, CatAlertSubscriber, ConfirmationKind, ConfirmationLang, ConfirmationTemplates } from "@gn/domain";
 
 /** A sign-up as managers see it: no device keys, preferences already in words. */
 export type AlertSubscriberView = Omit<CatAlertSubscriber, "push" | "pendingFilters" | "confirmationSentAt"> & { device?: string; preferences: string };
@@ -13,6 +13,11 @@ export interface AlertasApi {
   emailStatus(): Promise<EmailStatus>;
   /** Sends one test email to the association's inbox. Fails with Resend's own reason. */
   sendTestEmail(): Promise<{ ok: true; to: string; cc: string[] }>;
+  /** The automatic "recebemos o seu pedido" emails, and who translates them (null: nobody, other languages are edited by hand). */
+  confirmationTemplates(): Promise<{ templates: ConfirmationTemplates; translator: string | null }>;
+  saveConfirmationTemplates(t: ConfirmationTemplates): Promise<ConfirmationTemplates>;
+  /** Sends one confirmation, with made-up details, to the association's inbox. */
+  sendConfirmationExample(kind: ConfirmationKind, lang: ConfirmationLang): Promise<{ ok: true; to: string }>;
 }
 
 export type EmailStatus = { on: boolean; from: string | null; to: string; cc: string[] };
@@ -25,4 +30,7 @@ export const alertasHttp = (call: Call): AlertasApi => ({
   resendCatAlert: (catId) => call("POST", `/alertas/gestao/gatos/${catId}/enviar`),
   emailStatus: () => call("GET", "/contacto/estado"),
   sendTestEmail: () => call("POST", "/contacto/teste"),
+  confirmationTemplates: () => call("GET", "/contacto/confirmacoes"),
+  saveConfirmationTemplates: (t) => call("PUT", "/contacto/confirmacoes", t),
+  sendConfirmationExample: (kind, lang) => call("POST", `/contacto/confirmacoes/${kind}/exemplo`, { lang }),
 });

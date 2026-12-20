@@ -22,7 +22,7 @@ describe("contact form", () => {
     const sent: OutgoingEmail[] = [];
     const post = await start({ sendEmail: async (emails) => { sent.push(...emails); } });
     expect((await post(valid)).statusCode).toBe(201);
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(2);
     expect(sent[0]).toMatchObject({ to: "gatosninguem@gmail.com", cc: ["gatosdeninguemvc@gmail.com"], replyTo: "ana@example.pt" });
     expect(sent[0]!.subject).toBe("[Contacto · Adoção] Ana Silva");
     expect(sent[0]!.text).toContain("Gostava de saber como visitar o gatil.");
@@ -101,8 +101,9 @@ describe("requests made on the site", () => {
 
     const foster = await app!.inject({ method: "POST", url: "/escalas/familias-temporarias/candidatura", payload: { name: "Marta", phone: "912345678", town: "Barroselas", consent: true } });
     expect(foster.statusCode).toBe(201);
-    expect(sent[1]).toMatchObject({ subject: "[Site · Família temporária] Marta", replyTo: undefined });
-    expect(sent[1]!.text).toContain("Pode acolher: O que for preciso");
+    const toTeam = sent.find((e) => e.subject === "[Site · Família temporária] Marta");
+    expect(toTeam).toMatchObject({ replyTo: undefined });
+    expect(toTeam!.text).toContain("Pode acolher: O que for preciso");
   });
 
   it("still saves the request when the email fails", async () => {
@@ -114,5 +115,73 @@ describe("requests made on the site", () => {
     expect(await repository.listAdoptionInterests()).toHaveLength(1);
     expect(err).toHaveBeenCalled();
     err.mockRestore();
+  });
+});
+
+describe("automatic confirmation to the person who wrote", () => {
+  it("answers every kind of request in the language of the page, replies going to the association", async () => {
+    const sent: OutgoingEmail[] = [];
+    const repository = new InMemoryContentRepository();
+    await start({ repository, sendEmail: async (emails) => { sent.push(...emails); } });
+    const cat = (await repository.listCats()).find((c) => c.status === "para-adocao")!;
+    const to = (address: string) => sent.filter((e) => e.to === address);
+
+    await app!.inject({ method: "POST", url: "/contacto", payload: { ...valid, lang: "pt" } });
+    expect(to("ana@example.pt")).toEqual([
+      expect.objectContaining({ replyTo: "gatosninguem@gmail.com", subject: "Recebemos a sua mensagem", text: expect.stringContaining("Olá Ana,") }),
+    ]);
+    expect(to("ana@example.pt")[0]!.text).toContain("sobre «Adoção»");
+
+    await app!.inject({ method: "POST", url: "/adoptions/interest", payload: { name: "John Smith", phone: "912345678", email: "john@example.com", town: "Viana", consent: true, catSlug: cat.slug, lang: "en" } });
+    expect(to("john@example.com")[0]).toMatchObject({ subject: `We've received your request to meet ${cat.name}` });
+    expect(to("john@example.com")[0]!.text).toMatch(/^Hello John,/);
+
+    await app!.inject({ method: "POST", url: "/adoptions/interest", payload: { name: "Lucía", phone: "912345678", email: "lucia@example.es", town: "Vigo", consent: true, lang: "es" } });
+    expect(to("lucia@example.es")[0]!.subject).toBe("Hemos recibido su solicitud para conocer a uno de nuestros gatos");
+
+    await app!.inject({ method: "POST", url: "/partners/applications", payload: { businessName: "Café", contactName: "Rui", email: "rui@cafe.pt", town: "Viana", consent: true, lang: "xx" } });
+    expect(to("rui@cafe.pt")[0]!.subject).toBe("Recebemos o seu pedido de parceria");
+
+    await app!.inject({ method: "POST", url: "/escalas/familias-temporarias/candidatura", payload: { name: "Claire", phone: "912345678", email: "claire@example.fr", town: "Viana", consent: true, lang: "fr" } });
+    expect(to("claire@example.fr")[0]!.subject).toBe("Nous avons bien reçu votre demande de famille d'accueil");
+  });
+
+  it("sends nothing to people who left no email, nor for a kind the team switched off", async () => {
+    const sent: OutgoingEmail[] = [];
+    const repository = new InMemoryContentRepository();
+    await start({ repository, sendEmail: async (emails) => { sent.push(...emails); } });
+    await app!.inject({ method: "POST", url: "/adoptions/interest", payload: { name: "Ana", phone: "912345678", town: "Viana", consent: true } });
+    expect(sent.map((e) => e.to)).toEqual(["gatosninguem@gmail.com"]);
+
+    const templates = await repository.getConfirmationTemplates();
+    await repository.saveConfirmationTemplates({ ...templates, contacto: { ...templates.contacto, on: false } });
+    await app!.inject({ method: "POST", url: "/contacto", payload: valid });
+    expect(sent.map((e) => e.to)).toEqual(["gatosninguem@gmail.com", "gatosninguem@gmail.com"]);
+  });
+
+  it("the team edits the texts; untouched languages are translated again, hand-edited ones are kept", async () => {
+    const translate = vi.fn(async (texts: string[], to: string, _keep: string[]) => texts.map((t) => `[${to}] ${t}`));
+    await start({ translator: { name: "Teste", translate } });
+    const auth = { authorization: "Bearer t" };
+    expect((await app!.inject({ method: "GET", url: "/contacto/confirmacoes" })).statusCode).toBe(401);
+    const { templates } = (await app!.inject({ method: "GET", url: "/contacto/confirmacoes", headers: auth })).json();
+    templates.parceiro.pt.subject = "Obrigado, {nome}!";
+    templates.parceiro.fr.subject = "Merci, {nome} !";
+    const saved = (await app!.inject({ method: "PUT", url: "/contacto/confirmacoes", headers: auth, payload: templates })).json();
+    expect(saved.parceiro.en.subject).toBe("[en] Obrigado, {nome}!");
+    expect(saved.parceiro.fr.subject).toBe("Merci, {nome} !");
+    expect(translate.mock.calls[0]![2]).toContain("{nome}");
+    expect(saved.contacto.en.subject).toBe("We've received your message");
+
+    const bad = await app!.inject({ method: "PUT", url: "/contacto/confirmacoes", headers: auth, payload: { ...templates, adocao: { ...templates.adocao, pt: { subject: "", body: "" } } } });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it("sends an example to the association's inbox", async () => {
+    const sent: OutgoingEmail[] = [];
+    await start({ sendEmail: async (emails) => { sent.push(...emails); } });
+    const res = await app!.inject({ method: "POST", url: "/contacto/confirmacoes/apadrinhar/exemplo", headers: { authorization: "Bearer t" }, payload: { lang: "pt" } });
+    expect(res.statusCode).toBe(201);
+    expect(sent[0]).toMatchObject({ to: "gatosninguem@gmail.com", subject: "[Exemplo] Obrigado por querer apadrinhar Tobias" });
   });
 });
