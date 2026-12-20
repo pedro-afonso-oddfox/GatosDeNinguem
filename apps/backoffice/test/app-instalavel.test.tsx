@@ -24,6 +24,7 @@ describe("Back office as an installable app", () => {
     expect(m).toMatchObject({ id: "/admin", start_url: "/admin", scope: "/admin" });
     expect(m.icons[0].src).toBe("/admin/icon-192.png");
     expect(m.shortcuts.map((s: { url: string }) => s.url)).toEqual(["/admin/cuidados", "/admin/escalas", "/admin/pedidos"]);
+    expect(m.share_target).toMatchObject({ action: "/admin/partilhado", method: "POST", enctype: "multipart/form-data" });
     expect(manifestForBase("{}", "/")).toBe("{}");
   });
 

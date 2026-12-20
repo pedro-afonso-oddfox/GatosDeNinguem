@@ -3,7 +3,7 @@ import type { Appointment, CareAlert, CareNotificationPrefs, CareTask, CatCare, 
 import type { FosterPlacement, Shift, SponsorLetter, Sponsorship, StoredFosterApplication } from "@gn/domain";
 import type { Product, ShopOrder, ShopSettings, ShopSpending, StoredItemDonation } from "@gn/domain";
 import type { CatAlertSent, CatAlertSubscriber } from "@gn/domain";
-import type { SocialRules } from "@gn/domain";
+import type { ChatLedger, SocialRules } from "@gn/domain";
 import type { AdoptionInterest, Cat, Impact, NewsletterSignup, Page, Partner, PartnerApplication, Post, Promotion, Redirect, SeoSettings } from "@gn/domain";
 
 export type StoredAdoptionInterest = AdoptionInterest & { id: string; receivedAt: string };
@@ -61,6 +61,9 @@ export interface ContentRepository {
   /** The automatic publication triggers (Redes sociais › Gatilhos); defaults until a manager saves them. */
   getSocialRules(): Promise<SocialRules>;
   saveSocialRules(rules: SocialRules): Promise<SocialRules>;
+  /** What was already imported from the team's WhatsApp group (Gestão › Importar do WhatsApp). */
+  getChatLedger(): Promise<ChatLedger>;
+  saveChatLedger(ledger: ChatLedger): Promise<ChatLedger>;
   savePromotion(p: Promotion): Promise<Promotion>;
 
   listShifts(range?: { from?: string; to?: string }): Promise<Shift[]>;

@@ -62,3 +62,11 @@ When an article that may be asked to the public (not prescription medication) dr
 **"O que nos falta no gatil"** (`/noticias/o-que-falta-no-gatil`, help request "Falta de recursos") is created or
 updated by itself, the "Falta de recursos" trigger posts it on the social networks every 4 days, and `/doar` shows
 "O que nos falta agora". Once everything is above its minimum, the request is marked resolved. Only gestores remove articles.
+
+## WhatsApp → gestão (Importar do WhatsApp)
+
+WhatsApp lets no app read a group, so the team's group stays as it is and its messages are brought in two official ways:
+
+- **Importar do WhatsApp** (gestores, menu Dia a dia): export the group (Android ⋮ › Mais › Exportar conversa, or iPhone: group name › Exportar conversa) and pick the `.txt`/`.zip`, or on Android share the export straight to *Gestão GN*. `packages/domain/src/whatsapp.ts` reads Android and iPhone exports, keeps only messages naming a cat in the gatil or a stock article (spam and small talk stay out), and proposes a comment (never "urgente" by itself), a move or a stock count. Each is saved or ignored by the gestor; photos in a `.zip` go with the comment.
+- **Already imported:** each message has a fingerprint (day, minute, text; not the author, whose name depends on the phone). The API keeps the fingerprints dealt with and the last moment imported (`GET/POST /whatsapp/importacao`, Setting `whatsapp:importado`), shared by every gestor, so the same growing conversation can be exported again and only new messages come up. Message texts never reach the API, only the confirmed updates.
+- **Partilhar › Gestão GN** (Android, installed app): the manifest's `share_target` sends a message, photos or a whole export to `/partilhado` (the service worker keeps them in the `gestao-partilha` cache). A message or photo becomes a comment with the cat and importance guessed; a whole export opens the import (gestores only). iPhone does not offer installed web apps in its share sheet.

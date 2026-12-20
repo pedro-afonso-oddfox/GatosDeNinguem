@@ -17,6 +17,7 @@ export const menu: MenuGroup[] = [
       { href: "/escalas", label: "Escalas", voluntarios: true },
       { href: "/stock", label: "Stock", voluntarios: true },
       { href: "/pedidos", label: "Pedidos" },
+      { href: "/whatsapp", label: "Importar do WhatsApp" },
     ],
   },
   {

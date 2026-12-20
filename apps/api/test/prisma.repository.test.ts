@@ -128,5 +128,8 @@ describe.runIf(Boolean(url))("PrismaContentRepository", () => {
     const rules = await repo.getSocialRules();
     await repo.saveSocialRules({ ...rules, "gato-do-dia": { ...rules["gato-do-dia"], hour: "09:30" } });
     expect((await repo.getSocialRules())["gato-do-dia"].hour).toBe("09:30");
+    expect(await repo.getChatLedger()).toEqual({ keys: [] });
+    await repo.saveChatLedger({ keys: ["0123456789abcdef"], upTo: "2026-12-20T09:40" });
+    expect((await repo.getChatLedger()).upTo).toBe("2026-12-20T09:40");
   });
 });

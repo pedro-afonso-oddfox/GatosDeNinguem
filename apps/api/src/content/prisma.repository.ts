@@ -6,7 +6,7 @@ import { fosterApplicationSchema, fosterApplicationStatus, fosterPlacementSchema
 import { itemDonationSchema, itemDonationStatus, productSchema, seedShopSettings, shopOrderSchema, shopSettingsSchema, shopSpendingSchema, type Product, type ShopOrder, type ShopSettings, type ShopSpending, type StoredItemDonation } from "@gn/domain";
 import { z } from "zod";
 import { catAlertSentSchema, catAlertSubscriberSchema, type CatAlertSent, type CatAlertSubscriber } from "@gn/domain";
-import { promotionEnd, promotionKey, withDefaultRules, type SocialRules } from "@gn/domain";
+import { chatLedgerSchema, promotionEnd, promotionKey, withDefaultRules, type ChatLedger, type SocialRules } from "@gn/domain";
 import { adoptionInterestSchema, catSchema, impactSchema, pageSchema, partnerApplicationSchema, partnerSchema, postSchema, promotionSchema, seoSettingsSchema, type Cat, type Impact, type NewsletterSignup, type Page, type Partner, type Post, type Promotion, type Redirect, type SeoSettings } from "@gn/domain";
 import type { ContentRepository, StoredAdoptionInterest, StoredPartnerApplication } from "./repository";
 
@@ -14,6 +14,7 @@ const SEO_KEY = "seo";
 const IMPACT_KEY = "impact";
 const SHOP_KEY = "loja";
 const SOCIAL_RULES_KEY = "redes-sociais:gatilhos";
+const CHAT_LEDGER_KEY = "whatsapp:importado";
 
 /** PostgreSQL storage. Documents are re-validated on read so bad rows fail loudly. */
 export class PrismaContentRepository implements ContentRepository {
@@ -217,6 +218,15 @@ export class PrismaContentRepository implements ContentRepository {
   async saveSocialRules(rules: SocialRules) {
     await this.db.setting.upsert({ where: { key: SOCIAL_RULES_KEY }, create: { key: SOCIAL_RULES_KEY, value: rules as object }, update: { value: rules as object } });
     return rules;
+  }
+
+  async getChatLedger(): Promise<ChatLedger> {
+    const r = await this.db.setting.findUnique({ where: { key: CHAT_LEDGER_KEY } });
+    return chatLedgerSchema.parse(r?.value ?? {});
+  }
+  async saveChatLedger(ledger: ChatLedger) {
+    await this.db.setting.upsert({ where: { key: CHAT_LEDGER_KEY }, create: { key: CHAT_LEDGER_KEY, value: ledger as object }, update: { value: ledger as object } });
+    return ledger;
   }
 
   async getSeoSettings() {
