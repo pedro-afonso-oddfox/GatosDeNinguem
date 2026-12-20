@@ -33,9 +33,16 @@ export function nextWalkIn(s: StrollState, now: number, gapMs = STROLL.gapMs): n
   return Math.max(0, due - now);
 }
 
-/** Which cat walks next: the ones waiting longest first, then round again, starting after the last one shown. */
-export function pickCat<T extends { slug: string; listedAt?: string }>(cats: T[], lastSlug?: string): T | undefined {
-  const order = [...cats].sort((a, b) => (a.listedAt ?? "").localeCompare(b.listedAt ?? ""));
+/**
+ * Which cat walks next. They take turns in the order they were listed, starting after the last one shown, so the same
+ * cat never comes twice in a row while there are others. Someone who has not seen any yet (a first visit, private
+ * browsing, or the last one shown was adopted) starts at a random cat: otherwise every new visitor would always meet
+ * the same one, the cat listed first.
+ */
+export function pickCat<T extends { slug: string; listedAt?: string }>(cats: T[], lastSlug?: string, random = Math.random): T | undefined {
+  if (!cats.length) return undefined;
+  const order = [...cats].sort((a, b) => (a.listedAt ?? "").localeCompare(b.listedAt ?? "") || a.slug.localeCompare(b.slug));
   const i = order.findIndex((c) => c.slug === lastSlug);
+  if (i < 0) return order[Math.min(order.length - 1, Math.floor(random() * order.length))];
   return order[(i + 1) % order.length];
 }
