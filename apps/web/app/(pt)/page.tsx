@@ -28,7 +28,7 @@ export default async function HomePage({ params }: LangProps) {
   const ordered = [...cats].sort((a, b) => b.ageYears - a.ageYears);
   const featured = ordered.length ? ordered[week % ordered.length] : undefined;
   // Shelter photos, managed in the back office (Fotos do gatil).
-  const slides = (page.gallery ?? []).filter((p) => !p.hidden).map((p) => ({ src: p.url, alt: p.alt, caption: p.caption }));
+  const slides = (page.gallery ?? []).filter((p) => !p.hidden).map((p) => ({ src: p.url, alt: p.alt, caption: p.caption, focus: p.focus }));
   // Phones show only the first sentence of the welcome: one idea, then the buttons.
   const [firstSentence, ...more] = page.intro.split(/(?<=[.!?])\s+/);
 

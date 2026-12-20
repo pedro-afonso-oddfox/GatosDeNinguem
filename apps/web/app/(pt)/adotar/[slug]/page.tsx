@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { similarCats } from "@gn/domain";
 import { breadcrumbJsonLd } from "@gn/seo";
-import { Badge, Button, Carousel, Container, Grid, Notice, Section, ShareBar, photoSizes } from "@gn/ui";
+import { Badge, Button, Carousel, Container, Grid, Notice, Section, ShareBar, photoFocus, photoSizes } from "@gn/ui";
 import { AdoptionSteps } from "@/components/AdoptionSteps";
 import { CatCard } from "@/components/CatCard";
 import { FavoriteButton } from "@/components/client/FavoriteButton";
@@ -73,10 +73,10 @@ export default async function CatPage({ params }: Props) {
         <div className="cat-profile">
           {cat.photos.length > 1 ? (
             <div className="cat-profile__gallery">
-              <Carousel slides={cat.photos.map((p) => ({ src: p.url, alt: p.alt }))} label={t({ pt: `Fotografias d${pronoun} ${name}`, en: `Photos of ${name}`, es: `Fotos de ${name}`, fr: `Photos de ${name}` })} />
+              <Carousel slides={cat.photos.map((p) => ({ src: p.url, alt: p.alt, focus: p.focus }))} label={t({ pt: `Fotografias d${pronoun} ${name}`, en: `Photos of ${name}`, es: `Fotos de ${name}`, fr: `Photos de ${name}` })} />
             </div>
           ) : (
-            <img className="cat-profile__photo" src={photo.url} alt={photo.alt} width={800} height={600} {...photoSizes(photo.url, "(min-width: 64rem) 40rem, 100vw")} />
+            <img className="cat-profile__photo" src={photo.url} alt={photo.alt} width={800} height={600} {...photoSizes(photo.url, "(min-width: 64rem) 40rem, 100vw")} {...photoFocus(photo.focus)} />
           )}
           <div className="gn-stack gn-stack--m">
             <p className="gn-lead" lang={ptOnly}>{cat.summary}</p>

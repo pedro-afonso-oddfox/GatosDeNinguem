@@ -19,7 +19,7 @@ export function HappyEndingCard({ item, titleAs = "h3" }: { item: HappyEndingIte
       titleAs={titleAs}
       title={cat.name}
       href={l(`/adotar/${cat.slug}`)}
-      media={{ src: photo.url, alt: photo.alt }}
+      media={{ src: photo.url, alt: photo.alt, focus: photo.focus }}
       subtitle={cat.adoptedAt ? (
         <>
           {t({ pt: `${adopted} a `, en: `${adopted} on `, es: `${adopted} el `, fr: `${adopted} le ` })}<When iso={cat.adoptedAt} />

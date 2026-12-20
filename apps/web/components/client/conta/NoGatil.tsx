@@ -17,7 +17,7 @@ import {
   type NotificationGroup,
   type VolunteerCare,
 } from "@gn/domain";
-import { Badge, Button, Checkbox, InstallApp, Modal, MonthCalendar, Notice, TextArea, useModalHistory, type CalendarDay, photoSizes } from "@gn/ui";
+import { Badge, Button, Checkbox, InstallApp, Modal, MonthCalendar, Notice, TextArea, useModalHistory, type CalendarDay, photoFocus, photoSizes } from "@gn/ui";
 import { PENDING_DOSE, pendingList, SYNC_EVENT } from "@/lib/sincronizar";
 import { CUIDADOS_EVENT, cuidadosClient, tryAsDemoVolunteer, type DoseRef } from "@/lib/cuidados";
 import { CommentWindow, NoteCard, TeamComments, useCommentWindow } from "./ComentarGato";
@@ -273,7 +273,7 @@ function CatGuideCard({ guide, onComment, nested }: { guide: CatGuide; onComment
   return (
     <article className={nested ? "gatil__gato-cartao gatil__gato-cartao--dentro" : "gatil__gato-cartao"} aria-labelledby={`${id}-nome`}>
       <header className="gatil__gato-topo">
-        {guide.cat.photo ? <img src={guide.cat.photo.url} alt={guide.cat.photo.alt} width={64} height={64} {...photoSizes(guide.cat.photo.url, "64px")} /> : null}
+        {guide.cat.photo ? <img src={guide.cat.photo.url} alt={guide.cat.photo.alt} width={64} height={64} {...photoSizes(guide.cat.photo.url, "64px")} {...photoFocus(guide.cat.photo.focus)} /> : null}
         <div>
           <Heading id={`${id}-nome`}>{guide.cat.name}</Heading>
           <Where location={guide.location} />

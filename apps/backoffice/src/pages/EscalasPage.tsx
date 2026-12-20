@@ -4,7 +4,8 @@ import { debitStatusLabel, debitStatusTone, fosterApplicationStatusLabel, foster
 import { AnimatedLogo, Badge, Button, Checkbox, ChoiceList, Modal, MonthCalendar, Notice, TextArea, TextField, addMonths, useModalHistory, type CalendarDay } from "@gn/ui";
 import { errorMessage, useApi } from "../lib/api";
 import { AuthorField, useAuthor, useTeam } from "../lib/equipa";
-import { preparePhoto } from "../lib/photos";
+import { SinglePhoto, type AdjustedPhoto } from "../components/SinglePhoto";
+import { LETTER_PREVIEWS } from "../lib/previews";
 import { dayLabel, lisbonDate, lisbonToUtc, timeLabel } from "../lib/dates";
 import type { Shift, Sponsorship, StoredFosterApplication } from "../lib/types";
 
@@ -373,19 +374,12 @@ function WriteLetter({ cats, due }: { cats: string[]; due: Set<string> }) {
   const [author] = useAuthor();
   const [catSlug, setCatSlug] = useState(cats.find((c) => due.has(c)) ?? cats[0]!);
   const [text, setText] = useState("");
-  const [photoUrl, setPhotoUrl] = useState<string>();
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string>();
+  const [photo, setPhoto] = useState<AdjustedPhoto>();
+  const photoUrl = photo?.url;
   const send = useMutation({
     mutationFn: () => api.sendSponsorLetter({ catSlug, text, ...(photoUrl ? { photoUrl } : {}), by: author! }),
-    onSuccess: () => { setText(""); setPhotoUrl(undefined); void qc.invalidateQueries({ queryKey: ["sponsors"] }); },
+    onSuccess: () => { setText(""); setPhoto(undefined); void qc.invalidateQueries({ queryKey: ["sponsors"] }); },
   });
-  async function upload(file: File | undefined) {
-    if (!file) return;
-    setUploading(true);
-    setUploadError(undefined);
-    try { setPhotoUrl((await api.uploadPhoto(await preparePhoto(file))).url); } catch (e) { setUploadError(errorMessage(e)); } finally { setUploading(false); }
-  }
   return (
     <section className="gn-stack gn-stack--s" aria-labelledby="escrever-novidade">
       <h2 id="escrever-novidade">Escrever novidade aos padrinhos</h2>
@@ -393,14 +387,10 @@ function WriteLetter({ cats, due }: { cats: string[]; due: Set<string> }) {
       <form className="gn-stack gn-stack--s" onSubmit={(e) => { e.preventDefault(); send.mutate(); }}>
         <ChoiceList name="carta-gato" legend="Gato" value={catSlug} onChange={setCatSlug} options={cats.map((c) => ({ value: c, label: due.has(c) ? `${c} (espera notícias)` : c }))} />
         <TextArea id="carta-texto" label="Novidade" hint="Duas ou três frases chegam: como está, o que fez, uma coisa de que gosta." value={text} onChange={(e) => setText(e.target.value)} />
-        <label className="gn-field__label" htmlFor="carta-foto">Fotografia (opcional)</label>
-        <input id="carta-foto" type="file" accept="image/*" onChange={(e) => void upload(e.target.files?.[0])} />
-        {uploading ? <p className="small" role="status">A carregar a fotografia…</p> : null}
-        {uploadError ? <p className="gn-field__error">{uploadError}</p> : null}
-        {photoUrl ? <p className="small">Fotografia pronta. <Button variant="quiet" onClick={() => setPhotoUrl(undefined)}>Tirar</Button></p> : null}
+        <SinglePhoto label="Fotografia (opcional)" value={photo} onChange={setPhoto} previews={LETTER_PREVIEWS} withFocus={false} />
         <AuthorField id="carta-autor" />
         <div className="action-row">
-          <Button type="submit" disabled={send.isPending || uploading || !author || text.trim().length < 10}>{send.isPending ? "A enviar…" : "Enviar aos padrinhos"}</Button>
+          <Button type="submit" disabled={send.isPending || !author || text.trim().length < 10}>{send.isPending ? "A enviar…" : "Enviar aos padrinhos"}</Button>
         </div>
       </form>
       {send.data ? <Notice tone="success" title="Enviada">Chegou a {send.data.sponsors === 1 ? "1 padrinho" : `${send.data.sponsors} padrinhos`} (por email a {send.data.emailed}).</Notice> : null}

@@ -50,3 +50,32 @@ const SITE_URL = import.meta.env.VITE_SITE_URL ?? "http://localhost:3000";
 export function photoSrc(url: string) {
   return url.startsWith("/") ? `${SITE_URL}${url}` : url;
 }
+
+/** A part of a photo, in % of its width and height. */
+export type CropArea = { x: number; y: number; w: number; h: number };
+export const FULL_PHOTO: CropArea = { x: 0, y: 0, w: 100, h: 100 };
+export const isFullPhoto = (c?: CropArea) => !c || (c.x <= 0.5 && c.y <= 0.5 && c.w >= 99.5 && c.h >= 99.5);
+
+/**
+ * Cuts a part out of a photo already stored (downloaded again, so it works for any saved photo) and returns it as a
+ * JPEG ready for the API. The site then makes its lighter copies (?w=) from the cropped photo as for any other.
+ */
+export async function cropPhoto(url: string, crop: CropArea): Promise<{ type: string; data: string }> {
+  const failed = () => new Error("Não foi possível recortar esta fotografia. Experimente trocá-la por uma nova e recortar outra vez.");
+  const response = await fetch(photoSrc(url)).catch(() => { throw failed(); });
+  if (!response.ok) throw failed();
+  const bitmap = await createImageBitmap(await response.blob(), { imageOrientation: "from-image" }).catch(() => { throw failed(); });
+  const sx = Math.round((crop.x / 100) * bitmap.width);
+  const sy = Math.round((crop.y / 100) * bitmap.height);
+  const sw = Math.max(1, Math.round((crop.w / 100) * bitmap.width));
+  const sh = Math.max(1, Math.round((crop.h / 100) * bitmap.height));
+  const scale = Math.min(1, MAX_SIDE / Math.max(sw, sh));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(sw * scale);
+  canvas.height = Math.round(sh * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+  if (!blob) throw failed();
+  return { type: "image/jpeg", data: toBase64(await readBytes(blob)) };
+}

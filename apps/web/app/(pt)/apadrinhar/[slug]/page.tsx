@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Container, photoSizes } from "@gn/ui";
+import { Container, photoFocus, photoSizes } from "@gn/ui";
 import { FormModal } from "@/components/client/FormModal";
 import { SponsorForm } from "@/components/forms/SponsorForm";
 import { PageHero } from "@/components/PageHero";
@@ -42,7 +42,7 @@ export default async function SponsorCatPage({ params }: Props) {
       />
       <Container narrow>
         <div className="sponsor-cat">
-          <img src={photo.url} alt={photo.alt} width={160} height={120} {...photoSizes(photo.url, "160px")} />
+          <img src={photo.url} alt={photo.alt} width={160} height={120} {...photoSizes(photo.url, "160px")} {...photoFocus(photo.focus)} />
           <div>
             <p className="sponsor-cat__name">{name}</p>
             <p lang={cat.ptOnly ? "pt-PT" : undefined}>{cat.summary}</p>

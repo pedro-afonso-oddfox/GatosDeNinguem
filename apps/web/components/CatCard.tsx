@@ -23,7 +23,7 @@ export function CatCard({ cat: original, titleAs = "h3", sponsor }: { cat: Publi
       titleAs={titleAs}
       title={cat.name}
       href={l(sponsor ? `/apadrinhar/${cat.slug}` : `/adotar/${cat.slug}`)}
-      media={{ src: photo.url, alt: photo.alt }}
+      media={{ src: photo.url, alt: photo.alt, focus: photo.focus }}
       mediaAction={cat.status === "para-adocao" && !sponsor ? <FavoriteButton slug={cat.slug} name={cat.name} compact /> : undefined}
       subtitle={`${ageLabel(lang, cat.ageYears)} · ${sexLabel[lang][cat.sex]}`}
       badges={

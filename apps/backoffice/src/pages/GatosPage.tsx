@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ageLabel, formatDate, formatMonthYear, statusLabel, type CatStatus } from "@gn/domain";
 import { Badge, Button, Checkbox, ChoiceList, Notice, TextArea, TextField } from "@gn/ui";
 import { PhotoManager } from "../components/PhotoManager";
+import { CAT_PREVIEWS } from "../lib/previews";
 import { TranslationsPanel, type Translations } from "../components/TranslationsPanel";
 import { errorMessage, useApi } from "../lib/api";
 import { photoSrc } from "../lib/photos";
@@ -90,7 +91,7 @@ function CatForm({ cat, onClose }: { cat?: Cat; onClose: () => void }) {
         sterilized: f.sterilized,
         vaccinated: f.vaccinated,
         microchipped: f.microchipped,
-        photos: f.photos.map((p) => ({ url: p.url, alt: p.alt.trim() })),
+        photos: f.photos.map(({ url, alt, focus, original, crop }) => ({ url, alt: alt.trim(), focus, original, crop })),
         seo: cat?.seo ?? {},
         arrivedAt: f.arrivedAt || undefined,
         listedAt: cat?.listedAt,
@@ -110,7 +111,7 @@ function CatForm({ cat, onClose }: { cat?: Cat; onClose: () => void }) {
       <TextField id="c-name" label="Nome" value={f.name} onChange={(e) => set("name", e.target.value)} hint={!cat && f.name ? `Endereço: /adotar/${slugify(f.name)}` : undefined} />
       <section className="gn-stack gn-stack--s" aria-labelledby="c-photos">
         <h2 id="c-photos">Fotografias</h2>
-        <PhotoManager photos={f.photos} onChange={(photos) => set("photos", photos)} altFor={(n) => `${f.name || "Gato"}, foto ${n}`} />
+        <PhotoManager photos={f.photos} onChange={(photos) => set("photos", photos)} altFor={(n) => `${f.name || "Gato"}, foto ${n}`} previews={CAT_PREVIEWS} />
       </section>
       <ChoiceList name="c-status" legend="Situação" value={f.status} onChange={(v) => set("status", v)} options={statusOptions} />
       <ChoiceList name="c-sex" legend="Sexo" value={f.sex} onChange={(v) => set("sex", v)} options={[{ value: "femea", label: "Fêmea" }, { value: "macho", label: "Macho" }]} />

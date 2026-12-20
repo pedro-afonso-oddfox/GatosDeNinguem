@@ -17,11 +17,26 @@ export function translationsSchema<T extends z.ZodRawShape>(fields: T) {
 export const catStatusSchema = z.enum(["a-recuperar", "para-adocao", "reservado", "adotado"]);
 export type CatStatus = z.infer<typeof catStatusSchema>;
 
+const percent = z.number().min(0).max(100);
+export const photoPointSchema = z.object({ x: percent, y: percent });
+export type PhotoPoint = z.infer<typeof photoPointSchema>;
+export const photoCropSchema = z.object({ x: percent, y: percent, w: z.number().min(1).max(100), h: z.number().min(1).max(100) });
+export type PhotoCrop = z.infer<typeof photoCropSchema>;
+
 export const photoSchema = z.object({
   /** Absolute URL or a path served by the site, e.g. /demo/gato-1.svg */
   url: z.string().regex(/^(https?:\/\/|\/)/, "Use um URL ou um caminho que comece por /"),
   /** Required: describes the photo for screen readers and image search. */
   alt: z.string().min(3),
+  /**
+   * The part of the photo that must always show (usually the cat's face), in % from the left and from the top.
+   * Where a photo is shown in a different shape (a square card, a wide banner), it is cut around this point.
+   */
+  focus: photoPointSchema.optional(),
+  /** Set when the photo was cropped in the back office: the uncropped photo, kept so the crop can be redone… */
+  original: z.string().regex(/^(https?:\/\/|\/)/).optional(),
+  /** …and the part of it that was kept, in % of the original's width and height. */
+  crop: photoCropSchema.optional(),
 });
 export type Photo = z.infer<typeof photoSchema>;
 

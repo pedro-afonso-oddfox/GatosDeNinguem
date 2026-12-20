@@ -14,7 +14,7 @@ export function ProductCard({ product: original }: { product: Product }) {
       className="cat-card product-card"
       title={product.name}
       href={l(`/loja/${product.slug}`)}
-      media={{ src: photo.url, alt: photo.alt }}
+      media={{ src: photo.url, alt: photo.alt, focus: photo.focus }}
       badges={
         left === 0 || left <= LOW_STOCK || product.donated ? (
           <>
