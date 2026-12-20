@@ -47,7 +47,8 @@ The WordPress at Hostinger is no longer used. Download a backup first (hPanel �
 
 1. Create an account at https://resend.com and add the domain `gatosdeninguem.pt`.
 2. Resend shows two or three DNS records (DKIM, and SPF/MX on a `send` subdomain). Add them in hPanel as they are, next to the existing ones; they do not touch the mailboxes.
-3. Create an API key and put it in Render as `RESEND_API_KEY`, with `LOGIN_EMAIL_FROM` such as `Gatos de Ninguém <nao-responder@gatosdeninguem.pt>`.
+3. Create an API key and put it in Render as `RESEND_API_KEY`. `LOGIN_EMAIL_FROM` can stay unset (default `Gatos de Ninguém <nao-responder@gatosdeninguem.pt>`); if set, it must be an address @gatosdeninguem.pt, never @gmail.com.
+4. Check: back office › Avisos › Emails do site › Enviar email de teste. It shows Resend's reason if the email does not go out; Resend › Emails lists every email and whether it was delivered.
 
 ## 4. After the launch
 

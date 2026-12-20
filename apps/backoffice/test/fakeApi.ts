@@ -63,6 +63,8 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
     alertsOverview: async () => ({ setup: { email: false, push: true }, subscribers: alertSubscribers, sent: alertsSent }),
     removeAlertSubscriber: vi.fn(async (sid: string) => { alertSubscribers = alertSubscribers.filter((s) => s.id !== sid); }),
     resendCatAlert: vi.fn(async (catId: string) => { alertsSent = alertsSent.map((a) => (a.catId === catId ? { ...a, emails: 1, problem: undefined as unknown as string } : a)); return alertsSent[0]!; }),
+    emailStatus: vi.fn(async () => ({ on: true, from: "Gatos de Ninguém <nao-responder@gatosdeninguem.pt>", to: "gatosninguem@gmail.com", cc: ["gatosdeninguemvc@gmail.com"] })),
+    sendTestEmail: vi.fn(async () => ({ ok: true as const, to: "gatosninguem@gmail.com", cc: ["gatosdeninguemvc@gmail.com"] })),
     ...fakeCuidados(now, () => cats),
     ...fakeLoja(now),
     ...fakeStock(now),

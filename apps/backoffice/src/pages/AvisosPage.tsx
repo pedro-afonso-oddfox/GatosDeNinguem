@@ -47,6 +47,8 @@ export function AvisosPage() {
         </p>
       ) : null}
 
+      <SiteEmailCard />
+
       <StrollingCatSettingsForm />
 
       <section className="gn-stack gn-stack--s">
@@ -147,5 +149,44 @@ function StrollingCatSettingsForm() {
       {save.isSuccess ? <Notice tone="success" title="Guardado">O site é atualizado em poucos segundos.</Notice> : null}
       <div><Button type="submit" variant="secondary" disabled={save.isPending}>{save.isPending ? "A guardar…" : "Guardar"}</Button></div>
     </form>
+  );
+}
+
+/**
+ * Emails do site: where the contact form and the site's requests go, and a button that sends a test
+ * so a gestor can see straight away whether email works, with Resend's own reason when it does not.
+ */
+function SiteEmailCard() {
+  const api = useApi();
+  const status = useQuery({ queryKey: ["email-status"], queryFn: () => api.emailStatus() });
+  const test = useMutation({ mutationFn: () => api.sendTestEmail() });
+  const s = status.data;
+  return (
+    <section className="gn-stack gn-stack--s">
+      <h2>Emails do site</h2>
+      <p className="muted">
+        As mensagens do formulário de contacto e os pedidos feitos no site (adoção, apadrinhar, família temporária, parceiros, doações à loja)
+        chegam por email a {s ? <strong>{s.to}</strong> : "…"}
+        {s && s.cc.length > 0 ? <>, com cópia para {s.cc.join(", ")}</> : null}. Os pedidos ficam também guardados aqui na app.
+      </p>
+      {s && !s.on ? (
+        <Notice tone="warning" title="Os emails não estão ligados">
+          Falta a chave do Resend (RESEND_API_KEY) no servidor da API. Até lá, os pedidos só ficam guardados aqui na app.
+        </Notice>
+      ) : null}
+      {s?.from ? <p className="small muted">Remetente: {s.from}</p> : null}
+      <div>
+        <Button variant="secondary" disabled={test.isPending || !s?.on} onClick={() => test.mutate()}>
+          {test.isPending ? "A enviar…" : "Enviar email de teste"}
+        </Button>
+      </div>
+      {test.isSuccess ? (
+        <Notice tone="success" title="Email de teste enviado">
+          Veja a caixa de {test.data.to} daqui a um minuto. Se não estiver na caixa de entrada, procure no Spam e marque como «Não é spam».
+        </Notice>
+      ) : null}
+      {test.isError ? <Notice tone="error" title="O email não saiu">{errorMessage(test.error)}</Notice> : null}
+      {status.isError ? <Notice tone="error" title="Erro">{errorMessage(status.error)}</Notice> : null}
+    </section>
   );
 }

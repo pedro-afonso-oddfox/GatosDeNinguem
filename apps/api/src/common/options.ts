@@ -25,6 +25,8 @@ export type ApiOptions = {
   sendEmail?: (emails: OutgoingEmail[]) => Promise<void>;
   /** Who receives the "Contactos" form (CONTACT_EMAIL_TO / CONTACT_EMAIL_CC). Default: gatosninguem@gmail.com, copy to gatosdeninguemvc@gmail.com. */
   contactRecipients?: ContactRecipients;
+  /** The sender the site uses (shown in the back office email test). */
+  emailFrom?: string;
   /** Sends a Web Push notification. "gone" means the browser dropped the subscription and it can be deleted. */
   sendPush?: (to: PushSubscriptionJson, notification: PushNotification) => Promise<"ok" | "gone">;
   /** VAPID public key the site needs to subscribe a device to notifications. */

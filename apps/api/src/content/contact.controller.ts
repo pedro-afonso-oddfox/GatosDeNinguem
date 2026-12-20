@@ -1,10 +1,11 @@
-import { Body, Controller, HttpCode, Inject, Logger, Post, ServiceUnavailableException } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Logger, Post, ServiceUnavailableException, UseGuards } from "@nestjs/common";
 import { contactMessageSchema, contactTopics, type ContactMessage } from "@gn/domain";
 import { API_OPTIONS, type ApiOptions, type ContactRecipients, type OutgoingEmail } from "../common/options";
 import { parseBody } from "../common/validation";
+import { AdminGuard } from "../common/admin.guard";
+import { DEFAULT_CONTACT_RECIPIENTS } from "../common/association-mail";
 
-/** Where "Contactos" messages go when CONTACT_EMAIL_TO is not set. */
-export const DEFAULT_CONTACT_RECIPIENTS = { to: "gatosninguem@gmail.com", cc: ["gatosdeninguemvc@gmail.com"] };
+export { DEFAULT_CONTACT_RECIPIENTS };
 
 /**
  * "Contactos" form. The site shows no email address: each message is emailed to the association,
@@ -33,6 +34,35 @@ export class ContactController {
       throw new ServiceUnavailableException("Não foi possível enviar a mensagem agora. Tente daqui a pouco.");
     }
     return { ok: true };
+  }
+
+  /** Back office (Avisos): whether email is switched on and where the site's messages go. */
+  @Get("estado")
+  @UseGuards(AdminGuard)
+  status() {
+    const r = this.options.contactRecipients ?? DEFAULT_CONTACT_RECIPIENTS;
+    return { on: !!this.options.sendEmail, from: this.options.emailFrom ?? null, to: r.to, cc: r.cc ?? [] };
+  }
+
+  /** Back office: sends one test email to the association, and answers with Resend's own error when it fails. */
+  @Post("teste")
+  @HttpCode(201)
+  @UseGuards(AdminGuard)
+  async test() {
+    const r = this.options.contactRecipients ?? DEFAULT_CONTACT_RECIPIENTS;
+    if (!this.options.sendEmail) throw new ServiceUnavailableException("O envio de emails não está ligado: falta a chave RESEND_API_KEY no servidor da API (Render › gatosdeninguem-api › Environment).");
+    try {
+      await this.options.sendEmail([{
+        to: r.to,
+        cc: r.cc?.length ? r.cc : undefined,
+        subject: "Teste: os emails do site estão a funcionar",
+        text: "Este email foi enviado a partir da app de gestão (Avisos › Emails do site), para confirmar que as mensagens do site chegam a esta caixa.\n\nSe o encontrou no Spam, marque-o como «Não é spam» para os próximos chegarem à caixa de entrada.",
+      }]);
+    } catch (err) {
+      this.logger.error(`Falhou o email de teste: ${(err as Error).message}`);
+      throw new ServiceUnavailableException(`O email não saiu. ${(err as Error).message}`);
+    }
+    return { ok: true, to: r.to, cc: r.cc ?? [] };
   }
 }
 
