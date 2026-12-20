@@ -138,3 +138,5 @@ body.bo-menu-open { overflow: hidden; }
 .equipa__pessoa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--gn-space-s); padding: var(--gn-space-m); background: var(--gn-surface); border: 1px solid var(--gn-line); border-radius: var(--gn-radius); }
 .equipa__pessoa p { margin: 0; }
 .bo-card { padding: var(--gn-space-m); background: var(--gn-surface); border: 1px solid var(--gn-line); border-radius: var(--gn-radius); }
+.alertas-cartao { border-color: var(--gn-ink); }
+.alertas-ok { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }

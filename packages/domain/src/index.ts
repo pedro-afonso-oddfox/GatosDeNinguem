@@ -20,3 +20,4 @@ export * from "./datas";
 export * from "./legal";
 export * from "./traducao";
 export * from "./redes-sociais";
+export * from "./alerta-partilha";

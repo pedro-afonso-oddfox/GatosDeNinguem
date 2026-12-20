@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import type { Contact } from "@gn/domain";
 import { createApp } from "../src/app";
@@ -9,6 +9,7 @@ const TOKEN = "test-admin-token";
 const emergency = { authorization: `Bearer ${TOKEN}` };
 let app: NestFastifyApplication;
 const sent: { to: Contact; code: string }[] = [];
+const pushes = vi.fn(async (_to: { endpoint: string }, _n: { title: string; body: string; url: string; image?: string }) => "ok" as "ok" | "gone");
 
 beforeAll(async () => {
   app = await createApp({
@@ -19,6 +20,9 @@ beforeAll(async () => {
     logger: false,
     rateLimits: false,
     sendLoginCode: async (to, code) => { sent.push({ to, code }); },
+    sendPush: pushes,
+    pushPublicKey: "chave-publica-vapid",
+    managementUrl: "https://gestao.exemplo.pt",
   });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
@@ -76,6 +80,32 @@ describe("the management app team", () => {
     const res = await req("PUT", `/cuidados/gatos/${cats[0]!.id}/localizacao`, { by: { name: "Outra pessoa" }, location: { area: "caramelo", spot: "solto" } }, voluntario);
     expect(res.statusCode).toBeLessThan(300);
     expect(res.json().updatedBy).toMatchObject({ name: "Tiago Lima" });
+  });
+
+  it("a sick cat reported by a volunteer reaches the others' phones at once, with where it is and who said it", async () => {
+    const phone = { endpoint: "https://push.exemplo.com/rita", keys: { p256dh: "chave-p256dh-da-rita", auth: "auth-da-rita" } };
+    expect((await req("GET", "/equipa/alertas", undefined, gestora)).json()).toMatchObject({ on: true, publicKey: "chave-publica-vapid", devices: 0 });
+    expect((await req("POST", "/equipa/alertas", { subscription: phone }, gestora)).json()).toEqual({ devices: 1 });
+    // The emergency key belongs to nobody, so it cannot receive alerts.
+    expect((await req("POST", "/equipa/alertas", { subscription: phone }, emergency)).statusCode).toBe(409);
+    const cats = (await req("GET", "/cats")).json() as { id: string; name: string }[];
+    pushes.mockClear();
+    const res = await req("POST", "/cuidados/notas", { by: { name: "x" }, catId: cats[0]!.id, text: "Não come desde ontem e está muito parado.", urgency: "urgente" }, voluntario);
+    expect(res.statusCode).toBe(201);
+    expect(pushes).toHaveBeenCalledTimes(1);
+    const [to, n] = pushes.mock.calls[0]!;
+    expect(to.endpoint).toBe(phone.endpoint);
+    expect(n.title).toBe(`🚨 Urgente: ${cats[0]!.name}`);
+    expect(n.body).toContain("Contentor Caramelo");
+    expect(n.body).toContain("— Tiago Lima");
+    expect(n.url).toBe(`https://gestao.exemplo.pt/cuidados/${cats[0]!.id}`);
+  });
+
+  it("forgets a phone that no longer accepts notifications", async () => {
+    pushes.mockResolvedValueOnce("gone");
+    const cats = (await req("GET", "/cats")).json() as { id: string }[];
+    await req("POST", "/cuidados/notas", { by: { name: "Tiago" }, catId: cats[0]!.id, text: "Vomitou duas vezes.", urgency: "urgente" }, voluntario);
+    expect((await req("GET", "/equipa/alertas", undefined, gestora)).json()).toMatchObject({ devices: 0 });
   });
 
   it("nobody outside the team can add people", async () => {

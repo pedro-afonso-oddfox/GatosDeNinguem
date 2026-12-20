@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pushSubscriptionSchema } from "./alertas";
 
 /** Helper accounts: sign in with an email or a mobile number and a 6-digit code. No passwords to forget. */
 
@@ -47,6 +48,8 @@ export const accountSchema = z.object({
   createdAt: z.string().datetime(),
   consentAt: z.string().datetime(),
   teamRole: teamRoleSchema.optional(),
+  /** Phones and computers where this person gets the gatil's alerts (management app notifications). */
+  push: z.array(pushSubscriptionSchema).max(5).optional(),
 });
 export type Account = z.infer<typeof accountSchema>;
 

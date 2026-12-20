@@ -1,7 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ApiContext } from "../src/lib/api";
+import { AlertList } from "../src/pages/CuidadosPage";
 import { allFeatures, type TeamSession } from "@gn/domain";
 import { Shell } from "../src/App";
 import { fakeApi } from "./fakeApi";
@@ -58,5 +61,24 @@ describe("roles in the management app", () => {
     expect(api.changeTeamRole).toHaveBeenCalledWith("eq-2", null);
     // Her own row cannot be changed.
     expect(within(screen.getByText(/\(você\)/).closest("li")!).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("sharing a gatil alert in the WhatsApp groups", () => {
+  it("opens the phone's share sheet with the cat, where it is and who reported it", async () => {
+    const share = vi.fn(async () => {});
+    Object.assign(navigator, { share, canShare: () => false, clipboard: { writeText: vi.fn(async () => {}) } });
+    const api = fakeApi(today, allFeatures, tiago);
+    const alerts = await api.careAlerts();
+    const important = alerts.find((a) => a.important)!;
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ApiContext.Provider value={api}><AlertList alerts={[important]} /></ApiContext.Provider></QueryClientProvider></MemoryRouter>);
+    await new Promise((r) => setTimeout(r, 50)); // the gatil list (where each cat is) loads
+    await userEvent.click(screen.getByRole("button", { name: "Partilhar no WhatsApp" }));
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    const { text } = (share.mock.calls[0] as unknown as [{ text: string }])[0];
+    expect(text).toContain(important.message);
+    expect(text).toContain(`Reportado por: ${important.by.name}`);
+    expect(text).toMatch(/📍 Onde está: /);
+    expect(await screen.findByText(/Partilhado/)).toBeInTheDocument();
   });
 });

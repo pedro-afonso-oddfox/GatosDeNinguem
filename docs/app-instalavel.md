@@ -38,3 +38,16 @@ in **Equipa › Pessoas com acesso** and choose the role:
 The API enforces this (`@Voluntarios()` on the routes volunteers may use, `apps/api/src/common/admin.guard.ts`) and
 records every change under the signed-in person's name. `ADMIN_TOKEN` remains as an emergency key for gestores.
 Codes by mobile need an SMS provider (not set up yet); until then they only reach people by email.
+
+## Gatil alerts on the phones and in WhatsApp
+
+- **Notifications:** on *Hoje*, each person taps **Receber alertas** once. From then on, an "Importante" or
+  "Urgente" comment (e.g. a cat that looks ill) and every help request for a dose nobody can give arrive as a
+  notification on every volunteer's phone, with the cat's photo, where it is and who reported it; tapping it opens
+  the cat in Gestão GN. Uses the same `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` as "Avisem-me" (render.yaml). On an
+  iPhone it only works in the installed app (iOS 16.4+).
+- **WhatsApp:** under each important alert, **Partilhar no WhatsApp** opens the phone's share sheet with the
+  photo and a ready message (cat, place, who reported, day and time, link). The person picks the read-only alerts
+  group and the usual group. The text is also copied, because WhatsApp on some iPhones drops it when a photo goes along.
+  WhatsApp does not let apps post to ordinary groups by themselves (its Groups API only works with groups it
+  creates, of at most 8 people, for verified business accounts), so this one tap is deliberate.

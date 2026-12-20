@@ -35,7 +35,7 @@ export class AdminGuard implements CanActivate {
       throw new ForbiddenException("Só os gestores podem ver ou mudar isto.");
     }
     req.team = team;
-    if (team.accountId && req.body && typeof req.body === "object" && !Array.isArray(req.body) && "by" in req.body) {
+    if (team.accountId && req.body && typeof req.body === "object" && !Array.isArray(req.body) && req.body.by && typeof req.body.by === "object") {
       req.body.by = { name: team.name, accountId: team.accountId };
     }
     return true;

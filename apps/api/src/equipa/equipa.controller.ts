@@ -1,9 +1,10 @@
-import { Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { contactField, parseContact, teamMemberInputSchema, teamRoleChangeSchema, type Account, type TeamMember } from "@gn/domain";
+import { contactField, parseContact, pushSubscriptionSchema, teamMemberInputSchema, teamRoleChangeSchema, type Account, type TeamMember } from "@gn/domain";
 import { z } from "zod";
 import { AdminGuard, teamOf, Voluntarios } from "../common/admin.guard";
 import { parseBody } from "../common/validation";
+import { API_OPTIONS, type ApiOptions } from "../common/options";
 import { PatinhasService } from "../patinhas/service";
 
 const codeSchema = z.object({ contact: contactField });
@@ -22,7 +23,7 @@ const byContact = (contact: string) => {
  */
 @Controller("equipa")
 export class EquipaController {
-  constructor(@Inject(PatinhasService) private readonly accounts: PatinhasService) {}
+  constructor(@Inject(PatinhasService) private readonly accounts: PatinhasService, @Inject(API_OPTIONS) private readonly options: ApiOptions) {}
 
   /** Step 1: only people already in the team get a code. */
   @Post("codigo")
@@ -54,6 +55,47 @@ export class EquipaController {
   @Voluntarios()
   me(@Req() req: unknown) {
     return teamOf(req);
+  }
+
+  /** Gatil alerts as notifications on this phone: whether they can be turned on, and the key the browser needs. */
+  @Get("alertas")
+  @UseGuards(AdminGuard)
+  @Voluntarios()
+  async pushStatus(@Req() req: unknown) {
+    const on = !!(this.options.sendPush && this.options.pushPublicKey);
+    const account = await this.mine(req, false);
+    return { on, publicKey: on ? this.options.pushPublicKey : undefined, devices: account?.push?.length ?? 0 };
+  }
+
+  @Post("alertas")
+  @HttpCode(201)
+  @UseGuards(AdminGuard)
+  @Voluntarios()
+  async addPhone(@Req() req: unknown, @Body() body: unknown) {
+    const { subscription } = parseBody(z.object({ subscription: pushSubscriptionSchema }), body);
+    const account = (await this.mine(req, true))!;
+    // The newest five devices; the same phone subscribing again replaces itself.
+    const push = [...(account.push ?? []).filter((s) => s.endpoint !== subscription.endpoint), subscription].slice(-5);
+    await this.accounts.repo.saveAccount({ ...account, push });
+    return { devices: push.length };
+  }
+
+  @Delete("alertas")
+  @UseGuards(AdminGuard)
+  @Voluntarios()
+  async removePhone(@Req() req: unknown, @Body() body: unknown) {
+    const { endpoint } = parseBody(z.object({ endpoint: z.string().url() }), body);
+    const account = (await this.mine(req, true))!;
+    const push = (account.push ?? []).filter((s) => s.endpoint !== endpoint);
+    await this.accounts.repo.saveAccount({ ...account, push });
+    return { devices: push.length };
+  }
+
+  private async mine(req: unknown, required: boolean) {
+    const id = teamOf(req)?.accountId;
+    const account = id ? await this.accounts.repo.getAccount(id) : undefined;
+    if (!account && required) throw new ConflictException("Entre com o seu email ou telemóvel para receber alertas neste telemóvel.");
+    return account;
   }
 
   @Get()

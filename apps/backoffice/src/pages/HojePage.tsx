@@ -4,6 +4,8 @@ import { Button, Grid, InstallApp, Notice, StatTile } from "@gn/ui";
 import { useApi } from "../lib/api";
 import { addDays, dayLabel, lisbonToUtc, timeLabel } from "../lib/dates";
 import { useTeam, useUnreadAlerts } from "../lib/equipa";
+import { PhoneAlerts } from "../lib/alertasTelemovel";
+import { ShareAlertButton } from "../lib/partilhar";
 
 /** First screen: what needs attention, in plain words. */
 export function HojePage({ today = new Date() }: { today?: Date }) {
@@ -29,9 +31,11 @@ export function HojePage({ today = new Date() }: { today?: Date }) {
   return (
     <div className="gn-stack gn-stack--l">
       <h1>{session?.accountId ? `Olá, ${session.name.split(" ")[0]}!` : "Olá!"} Isto é o que precisa de atenção</h1>
+      <PhoneAlerts />
       {unread.length > 0 ? (
         <Notice tone="warning" title={`${unread.length} ${unread.length === 1 ? "mudança nos cuidados" : "mudanças nos cuidados"} desde a sua última visita`}>
           <p>{unread[0]!.message}</p>
+          {unread[0]!.important ? <ShareAlertButton alert={unread[0]!} /> : null}
           <p><a href="/cuidados?ver=novidades">Ver todas as novidades</a></p>
         </Notice>
       ) : null}

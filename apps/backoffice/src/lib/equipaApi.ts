@@ -7,6 +7,10 @@ export interface EquipaApi {
   addTeamMember(input: TeamMemberInput): Promise<TeamMember>;
   /** `null` takes the person out of the team. */
   changeTeamRole(id: string, role: TeamRole | null): Promise<unknown>;
+  /** Gatil alerts as notifications on this phone. */
+  phoneAlerts(): Promise<{ on: boolean; publicKey?: string; devices: number }>;
+  addAlertPhone(subscription: PushSubscriptionJSON): Promise<{ devices: number }>;
+  removeAlertPhone(endpoint: string): Promise<{ devices: number }>;
 }
 
 type Call = <T>(method: string, path: string, body?: unknown) => Promise<T>;
@@ -16,6 +20,9 @@ export const equipaHttp = (call: Call): EquipaApi => ({
   team: () => call("GET", "/equipa"),
   addTeamMember: (input) => call("POST", "/equipa", input),
   changeTeamRole: (id, role) => call("PATCH", `/equipa/${id}`, { role }),
+  phoneAlerts: () => call("GET", "/equipa/alertas"),
+  addAlertPhone: (subscription) => call("POST", "/equipa/alertas", { subscription }),
+  removeAlertPhone: (endpoint) => call("DELETE", "/equipa/alertas", { endpoint }),
 });
 
 /** Signing in with a personal code, before there is a session. */
