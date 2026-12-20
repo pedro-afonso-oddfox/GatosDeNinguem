@@ -116,6 +116,16 @@ export function happyEndingPhoto({ cat, happyEnding }: Pick<HappyEndingItem, "ca
   return happyEnding?.photo ?? cat.photos[cat.photos.length - 1]!;
 }
 
+/**
+ * The photos on a cat's own page. A cat waiting for a family: as the team ordered them (main photo first). An adopted
+ * cat: the photo from the new home first, then the newest ones, so the page does not open on the adoption photo.
+ */
+export function profilePhotos(cat: Pick<PublicCat, "status" | "photos" | "happyEnding">) {
+  if (cat.status !== "adotado") return cat.photos;
+  const newestFirst = [...cat.photos].reverse();
+  return cat.happyEnding?.photo ? [cat.happyEnding.photo, ...newestFirst] : newestFirst;
+}
+
 export async function listHappyEndings(): Promise<HappyEndingItem[]> {
   if (API_URL) return (await api<HappyEndingItem[]>("/cats/finais-felizes"))!;
   return seedCats

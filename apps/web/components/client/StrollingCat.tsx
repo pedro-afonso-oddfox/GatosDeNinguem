@@ -1,4 +1,5 @@
 "use client";
+import { catPath } from "@gn/domain";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { Button, photoFocus, photoSizes } from "@gn/ui";
@@ -236,7 +237,7 @@ export function StrollingCat({ cats, everySeconds }: { cats: NewCat[]; everySeco
             <p className="stroll__name">{name}</p>
             <p className="stroll__meta">{ageLabel(lang, cat.ageYears)} · {sexLabel[lang][cat.sex]}</p>
             <p className="stroll__summary">{cat.summary}</p>
-            <Button href={l(`/adotar/${cat.slug}`)} block onClick={close}>{meet}</Button>
+            <Button href={l(catPath(cat.slug))} block onClick={close}>{meet}</Button>
             <button type="button" className="stroll__later" onClick={notNow}>{t({ pt: "Agora não", en: "Not now", es: "Ahora no", fr: "Pas maintenant" })}</button>
           </div>
           <button type="button" className="stroll__close" aria-label={t({ pt: "Fechar", en: "Close", es: "Cerrar", fr: "Fermer" })} onClick={close}>×</button>

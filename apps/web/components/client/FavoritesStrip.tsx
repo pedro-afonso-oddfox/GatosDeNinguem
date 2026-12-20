@@ -1,4 +1,5 @@
 "use client";
+import { catPath } from "@gn/domain";
 import { Notice } from "@gn/ui";
 import { useI18n } from "@/lib/i18n/client";
 import { useFavorites } from "./favorites";
@@ -17,7 +18,7 @@ export function FavoritesStrip({ cats }: { cats: { slug: string; name: string }[
         {saved.map((c, i) => (
           <span key={c.slug}>
             {i > 0 ? ", " : ""}
-            <a href={l(`/adotar/${c.slug}`)}>{c.name}</a>
+            <a href={l(catPath(c.slug))}>{c.name}</a>
           </span>
         ))}
         {t({ pt: ". Quando estiver pronto, carregue em “Quero conhecer” na página do gato.", en: ". When you are ready, press “I’d like to meet…” on the cat’s page.", es: ". Cuando esté listo, pulse “Quiero conocer a…” en la página del gato.", fr: ". Quand vous êtes prêt, appuyez sur « Je veux rencontrer… » sur la page du chat." })}

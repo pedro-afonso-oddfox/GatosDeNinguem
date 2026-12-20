@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
-import { catInputSchema, catStatusSchema, catTranslationSpec, publicHappyEnding, seoFieldsSchema, type Cat } from "@gn/domain";
+import { catPath, catInputSchema, catStatusSchema, catTranslationSpec, publicHappyEnding, seoFieldsSchema, type Cat } from "@gn/domain";
 import { randomUUID } from "node:crypto";
 import { CatAlertService } from "../alertas/cat-alert.service";
 import { AdminGuard, Voluntarios } from "../common/admin.guard";
@@ -67,7 +67,7 @@ export class CatsController {
     const cat: Cat = await this.translations.fill(catTranslationSpec, { ...input, id: randomUUID(), updatedAt: new Date().toISOString() }, undefined, [input.name]);
     stampDates(cat, cat.updatedAt);
     await this.repo.saveCat(cat);
-    await this.options.onContentChanged({ type: "cat", path: `/adotar/${cat.slug}` });
+    await this.options.onContentChanged({ type: "cat", path: catPath(cat.slug) });
     await this.announce(cat);
     await this.social.catSaved(undefined, cat);
     return cat;
@@ -84,7 +84,7 @@ export class CatsController {
     const next: Cat = await this.translations.fill(catTranslationSpec, { ...current, ...changes, updatedAt: now }, current, [changes.name ?? current.name]);
     stampDates(next, now);
     await this.repo.saveCat(next);
-    await this.options.onContentChanged({ type: "cat", path: `/adotar/${next.slug}` });
+    await this.options.onContentChanged({ type: "cat", path: catPath(next.slug) });
     if (current.status !== "para-adocao") await this.announce(next);
     await this.social.catSaved(current, next);
     return next;
@@ -97,7 +97,7 @@ export class CatsController {
     if (!current) throw new NotFoundException("Gato não encontrado.");
     const seo = parseBody(seoFieldsSchema, body);
     const next = await this.repo.saveCat({ ...current, seo, updatedAt: new Date().toISOString() });
-    await this.options.onContentChanged({ type: "cat", path: `/adotar/${next.slug}` });
+    await this.options.onContentChanged({ type: "cat", path: catPath(next.slug) });
     return next;
   }
 }

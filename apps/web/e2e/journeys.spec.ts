@@ -5,7 +5,7 @@ import { parseFeatures } from "@gn/domain";
 // The same FEATURES setting the site was built with. CI runs the journeys twice: all off, and all on.
 const features = parseFeatures(process.env.FEATURES);
 
-const pages = ["/", "/adotar", "/adotar/tobias", "/adotar/perguntas", "/adotar/descobrir", "/ajudar", "/doar", "/sos", "/noticias", "/finais-felizes", "/parceiros", "/sobre", "/ajudar/turnos", "/apadrinhar", "/apadrinhar/tobias", "/ajudar/familia-temporaria", "/ajudar/voluntariado", ...(features.amigo ? ["/ajudar/amigo"] : []), "/loja", "/loja/t-shirt-gatos-de-ninguem", "/privacidade", "/cookies", "/contactos"];
+const pages = ["/", "/adotar", "/gatos/tobias", "/adotar/perguntas", "/adotar/descobrir", "/ajudar", "/doar", "/sos", "/noticias", "/finais-felizes", "/parceiros", "/sobre", "/ajudar/turnos", "/apadrinhar", "/apadrinhar/tobias", "/ajudar/familia-temporaria", "/ajudar/voluntariado", ...(features.amigo ? ["/ajudar/amigo"] : []), "/loja", "/loja/t-shirt-gatos-de-ninguem", "/privacidade", "/cookies", "/contactos"];
 
 test.describe("every page", () => {
   for (const path of pages) {
@@ -117,7 +117,7 @@ test("touch targets are at least 44px tall", async ({ page }) => {
 test("adopt: from the list to sending a request to meet a cat", async ({ page }) => {
   await page.goto("/adotar");
   await page.getByRole("link", { name: "Tobias" }).click();
-  await expect(page).toHaveURL(/\/adotar\/tobias$/);
+  await expect(page).toHaveURL(/\/gatos\/tobias$/);
   await page.getByRole("button", { name: /Quero conhecer/ }).click();
   const dialog = page.getByRole("dialog", { name: "Quero conhecer o Tobias" });
   await expect(dialog).toBeVisible();
@@ -270,13 +270,13 @@ test("SEO: old Wix URLs redirect, sitemap and robots are served", async ({ page,
   await page.goto("/gatos/como-ajudar");
   await expect(page).toHaveURL(/\/ajudar$/);
   const sitemap = await request.get("/sitemap.xml");
-  expect(await sitemap.text()).toContain("/adotar/tobias</loc>");
+  expect(await sitemap.text()).toContain("/gatos/tobias</loc>");
   const robots = await request.get("/robots.txt");
   expect(await robots.text()).toContain("Disallow: /");
 });
 
 test("SEO: cat pages carry structured data and Open Graph", async ({ page }) => {
-  await page.goto("/adotar/mia");
+  await page.goto("/gatos/mia");
   const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(jsonLd.join()).toContain('"BreadcrumbList"');
   expect(jsonLd.join()).toContain('"AnimalShelter"');
@@ -617,7 +617,7 @@ test("adotar: filter chips narrow the list, and the heart on a photo saves the c
 });
 
 test("adotar: a cat's page shows all its photos, what it goes home with, and other cats, never a dead end", async ({ page }) => {
-  await page.goto("/adotar/tobias");
+  await page.goto("/gatos/tobias");
   const gallery = page.getByRole("region", { name: "Fotografias do Tobias" });
   await expect(gallery.getByText("1 / 2")).toBeVisible();
   await gallery.getByRole("button", { name: "Fotografia seguinte" }).click();
@@ -651,7 +651,7 @@ test("home: the cats looking for a home are one swipe away, with a link to all o
 
 test("a cat's page: on phones 'Quero conhecer' stays on screen while reading", async ({ page }, info) => {
   test.skip(!info.project.name.startsWith("telemovel"), "phones only");
-  await page.goto("/adotar/tobias");
+  await page.goto("/gatos/tobias");
   await page.getByRole("heading", { name: "Partilhar o Tobias" }).or(page.getByText("Partilhar o Tobias")).first().scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "Quero conhecer o Tobias" })).toBeInViewport();
 });
@@ -797,7 +797,7 @@ test.describe("gato novo para adoção", () => {
     }).toPass({ timeout: 20_000 });
     await expect(dialog.getByRole("img")).toBeVisible();
     await dialog.getByRole("link", { name: "Conhecer a Mia" }).click();
-    await expect(page).toHaveURL(/\/adotar\/mia$/);
+    await expect(page).toHaveURL(/\/gatos\/mia$/);
     await expect(dialog).toBeHidden();
 
     // Seen: not again on this visit or the next.
@@ -899,7 +899,7 @@ test.describe("switched off: Patinhas, swaps and Ser Amigo", () => {
 test("dates: cats show how long they have waited, news and happy endings show when", async ({ page }) => {
   await page.goto("/adotar");
   await expect(page.locator(".cat-card", { hasText: "Tobias" }).getByText(/^No gatil há \d+ anos?$/)).toBeVisible();
-  await page.goto("/adotar/tobias");
+  await page.goto("/gatos/tobias");
   await expect(page.locator("dl.facts")).toContainText("No gatil desde");
   await expect(page.locator("dl.facts div", { hasText: "No gatil desde" }).locator("dd")).toHaveText(/^abril de 2023 \(há \d+ anos?\)$/);
   await expect(page.locator("dl.facts div", { hasText: "Para adoção desde" }).locator("dd")).toHaveText("2 de junho de 2023");
@@ -908,6 +908,28 @@ test("dates: cats show how long they have waited, news and happy endings show wh
   await expect(page.getByText(/^Quando: .*novembro/)).toBeVisible();
   await page.goto("/finais-felizes");
   await expect(page.getByText(/Adotada a 14 de setembro de 2026, depois de \d+ anos? no gatil/)).toBeVisible();
+});
+
+test("every cat has one address for life: /gatos/<name>, before and after adoption; old addresses redirect", async ({ page }) => {
+  // An adopted cat: Finais felizes links to the same address, now telling its happy ending.
+  await page.goto("/finais-felizes");
+  await page.getByRole("link", { name: "Lua" }).first().click();
+  await expect(page).toHaveURL(/\/gatos\/lua$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Lua" })).toBeVisible();
+  await expect(page.getByText("Lua já tem família!")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Quero conhecer/ })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Está aqui" }).getByRole("link", { name: "Finais felizes" })).toBeVisible();
+  // Old links and search results: one permanent redirect, never a dead page.
+  for (const [from, to] of [["/adotar/lua", /\/gatos\/lua$/], ["/adotar/tobias", /\/gatos\/tobias$/], ["/en/adotar/tobias", /\/en\/gatos\/tobias$/], ["/adotar/tobias/conhecer", /\/gatos\/tobias\/conhecer$/]] as const) {
+    const old = await page.request.get(from, { maxRedirects: 0 });
+    expect(old.status(), from).toBe(308);
+    expect(old.headers().location, from).toMatch(to);
+  }
+  // The sitemap lists only the new addresses.
+  const sitemap = await (await page.request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/gatos/lua</loc>");
+  expect(sitemap).toContain("/gatos/tobias</loc>");
+  expect(sitemap).not.toMatch(/\/adotar\/(lua|tobias)</);
 });
 
 test.describe("Quem somos", () => {
@@ -928,7 +950,7 @@ test.describe("strolling cat", () => {
     await expect(cat).toBeVisible();
     await cat.click();
     const card = page.getByRole("dialog", { name: /para adoção$/ });
-    await expect(card.getByRole("link", { name: /^Conhecer (a|o) / })).toHaveAttribute("href", /^\/adotar\/[a-z0-9-]+$/);
+    await expect(card.getByRole("link", { name: /^Conhecer (a|o) / })).toHaveAttribute("href", /^\/gatos\/[a-z0-9-]+$/);
     await card.getByRole("button", { name: "Agora não" }).click();
     await expect(card).toBeHidden();
     const declined = await page.evaluate(() => JSON.parse(sessionStorage.getItem("gn-passeio") ?? "{}").declined);
@@ -946,7 +968,7 @@ test.describe("strolling cat", () => {
 });
 
 test.describe("other languages", () => {
-  const translated = ["/en", "/en/adotar", "/en/adotar/tobias", "/fr", "/fr/ajudar", "/fr/doar", "/es", "/es/adotar/descobrir", "/es/sobre", "/es/sos", "/en/loja", "/fr/noticias", "/en/contactos"];
+  const translated = ["/en", "/en/adotar", "/en/gatos/tobias", "/fr", "/fr/ajudar", "/fr/doar", "/es", "/es/adotar/descobrir", "/es/sobre", "/es/sos", "/en/loja", "/fr/noticias", "/en/contactos"];
   for (const path of translated) {
     test(`${path} is in its language, accessible and points search engines to the other languages`, async ({ page }) => {
       await page.goto(path);

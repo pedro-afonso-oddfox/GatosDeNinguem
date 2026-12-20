@@ -1,4 +1,4 @@
-import { isSenior } from "@gn/domain";
+import { catPath, isSenior } from "@gn/domain";
 import { Badge, Card } from "@gn/ui";
 import type { PublicCat } from "@/lib/content";
 import { localizeCat } from "@/lib/i18n/content";
@@ -22,7 +22,7 @@ export function CatCard({ cat: original, titleAs = "h3", sponsor }: { cat: Publi
       className="cat-card"
       titleAs={titleAs}
       title={cat.name}
-      href={l(sponsor ? `/apadrinhar/${cat.slug}` : `/adotar/${cat.slug}`)}
+      href={l(sponsor ? `/apadrinhar/${cat.slug}` : catPath(cat.slug))}
       media={{ src: photo.url, alt: photo.alt, focus: photo.focus }}
       mediaAction={cat.status === "para-adocao" && !sponsor ? <FavoriteButton slug={cat.slug} name={cat.name} compact /> : undefined}
       subtitle={`${ageLabel(lang, cat.ageYears)} · ${sexLabel[lang][cat.sex]}`}

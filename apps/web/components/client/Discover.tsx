@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useRef, useState } from "react";
-import { rankCats, type AdopterProfile, type MatchableCat } from "@gn/domain";
+import { catPath, rankCats, type AdopterProfile, type MatchableCat } from "@gn/domain";
 import { Button, ChoiceList, NextStep, StepWizard, photoFocus, photoSizes } from "@gn/ui";
 import { useI18n } from "@/lib/i18n/client";
 import { ageLabel, matchWords, sexLabel } from "@/lib/i18n/labels";
@@ -89,7 +89,7 @@ export function Discover({ cats }: { cats: MatchableCat[] }) {
         }
       >
         {saved.length > 0 ? (
-          <p>{t({ pt: "Guardou:", en: "You saved:", es: "Ha guardado:", fr: "Vous avez gardé :" })} {saved.map((c, i) => <span key={c.slug}>{i ? ", " : ""}<a href={l(`/adotar/${c.slug}`)}>{c.name}</a></span>)}.</p>
+          <p>{t({ pt: "Guardou:", en: "You saved:", es: "Ha guardado:", fr: "Vous avez gardé :" })} {saved.map((c, i) => <span key={c.slug}>{i ? ", " : ""}<a href={l(catPath(c.slug))}>{c.name}</a></span>)}.</p>
         ) : (
           <p>{t({ pt: "Chegam gatos novos todas as semanas. Inscreva-se nas novidades no fundo da página para saber primeiro.", en: "New cats arrive every week. Sign up for news at the bottom of the page to hear first.", es: "Llegan gatos nuevos cada semana. Suscríbase a las novedades al final de la página para enterarse antes.", fr: "De nouveaux chats arrivent chaque semaine. Inscrivez-vous aux nouvelles en bas de la page pour être prévenu en premier." })}</p>
         )}
@@ -134,7 +134,7 @@ export function Discover({ cats }: { cats: MatchableCat[] }) {
         <Button onClick={() => { if (!isFavorite(cat.slug)) toggle(cat.slug); next(); }} icon="♥">{t({ pt: "Gostava de conhecer", en: "I’d like to meet", es: "Me gustaría conocerlo", fr: "J’aimerais le rencontrer" })}</Button>
         <Button variant="secondary" onClick={next}>{t({ pt: "Ver outro gato", en: "See another cat", es: "Ver otro gato", fr: "Voir un autre chat" })}</Button>
       </div>
-      <p><a href={l(`/adotar/${cat.slug}`)}>{t({ pt: `Ler a história d${pronoun} ${cat.name}`, en: `Read ${cat.name}’s story`, es: `Leer la historia de ${cat.name}`, fr: `Lire l’histoire de ${cat.name}` })}</a></p>
+      <p><a href={l(catPath(cat.slug))}>{t({ pt: `Ler a história d${pronoun} ${cat.name}`, en: `Read ${cat.name}’s story`, es: `Leer la historia de ${cat.name}`, fr: `Lire l’histoire de ${cat.name}` })}</a></p>
     </article>
   );
 }

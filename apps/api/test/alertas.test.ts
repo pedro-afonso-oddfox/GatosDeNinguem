@@ -97,7 +97,7 @@ describe("Avisem-me quando chegarem gatos", () => {
     expect(emails[0]).toMatchObject({ to: "ana@exemplo.pt", subject: "Pirata procura família" });
     expect(emails[0]!.html).toContain("Conhecer o Pirata");
     expect(emails[0]!.html).toContain("Deixar de receber estes emails");
-    expect(emails[0]!.text).toContain(`https://gatosdeninguem.pt/adotar/${created.slug}`);
+    expect(emails[0]!.text).toContain(`https://gatosdeninguem.pt/gatos/${created.slug}`);
     expect(emails[0]!.headers?.["List-Unsubscribe"]).toContain("/alertas/sair");
 
     // Reserved and back: no second alert.
@@ -130,7 +130,7 @@ describe("Avisem-me quando chegarem gatos", () => {
 
     const cat = (await req("POST", "/cats", newCat({ name: "Nina", sex: "femea", status: "para-adocao" }), auth)).json();
     expect(pushes).toHaveLength(1);
-    expect(pushes[0]!.n).toMatchObject({ title: "Nina procura família", url: `https://gatosdeninguem.pt/adotar/${cat.slug}` });
+    expect(pushes[0]!.n).toMatchObject({ title: "Nina procura família", url: `https://gatosdeninguem.pt/gatos/${cat.slug}` });
     const overview = (await req("GET", "/alertas/gestao", undefined, auth)).json();
     expect(overview.subscribers.filter((s: { channel: string }) => s.channel === "push")).toHaveLength(1);
     expect(overview.subscribers.find((s: { channel: string }) => s.channel === "push")).toMatchObject({ device: "Chrome ou Android", alertsSent: 1 });

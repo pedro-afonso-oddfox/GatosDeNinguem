@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { MIN_SPONSOR_AMOUNT } from "@gn/domain";
+import { catPath, MIN_SPONSOR_AMOUNT } from "@gn/domain";
 import { Button, Checkbox, ChoiceList, Notice, NextStep, TextArea, TextField } from "@gn/ui";
 import { debitAvailable, requestSponsorship } from "@/lib/submit";
 import { useI18n } from "@/lib/i18n/client";
@@ -65,7 +65,7 @@ export function SponsorForm({ catSlug, catName, pronoun }: { catSlug: string; ca
         title={t({ pt: `Obrigado! ${catName} agradece.`, en: `Thank you! ${catName} is grateful.`, es: `¡Gracias! ${catName} se lo agradece.`, fr: `Merci ! ${catName} vous remercie.` })}
         actions={
           <>
-            <Button href={l(`/adotar/${catSlug}`)}>{t({ pt: `Ver ${pronoun} ${catName}`, en: `See ${catName}`, es: `Ver a ${catName}`, fr: `Voir ${catName}` })}</Button>
+            <Button href={l(catPath(catSlug))}>{t({ pt: `Ver ${pronoun} ${catName}`, en: `See ${catName}`, es: `Ver a ${catName}`, fr: `Voir ${catName}` })}</Button>
             <Button href={l("/ajudar")} variant="secondary">{t({ pt: "Outras formas de ajudar", en: "Other ways to help", es: "Otras formas de ayudar", fr: "Autres façons d’aider" })}</Button>
           </>
         }

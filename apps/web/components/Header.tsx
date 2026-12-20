@@ -63,7 +63,8 @@ export function Header() {
   return (
     <SiteHeader
       homeHref={i18n.l("/")}
-      currentPath={pathname}
+      // A cat's page (/gatos/<slug>) belongs to Adotar in the menus.
+      currentPath={pathname.replace(/^((?:\/(?:en|es|fr))?)\/gatos\/[^/]+/, "$1/adotar")}
       items={sections(i18n)}
       tabs={tabs(i18n)}
       onNavigate={(href) => router.push(href)}

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ageLabel, formatDate, formatMonthYear, lisbonDay, statusLabel, type CatStatus, type InstagramDraft } from "@gn/domain";
+import { catPath, ageLabel, formatDate, formatMonthYear, lisbonDay, statusLabel, type CatStatus, type InstagramDraft } from "@gn/domain";
 import { Badge, Button, Checkbox, ChoiceList, Notice, TextArea, TextField } from "@gn/ui";
 import { InstagramDrafts } from "../components/InstagramDrafts";
 import { PhotoManager } from "../components/PhotoManager";
@@ -210,7 +210,7 @@ export function CatForm({ cat: saved, draft, prefill, origin, onClose, onSaved }
       <div><Button variant="quiet" onClick={onClose}>← Voltar</Button></div>
       <h1>{saved ? `Editar ${saved.name}` : draft ? "Novo gato do Instagram" : origin?.title ?? "Novo gato"}</h1>
       {draft ? <DraftNotice draft={draft} /> : origin && !saved ? origin.notice : null}
-      <TextField id="c-name" label="Nome" value={f.name} onChange={(e) => set("name", e.target.value)} hint={!saved && f.name ? `Endereço: /adotar/${slugify(f.name)}` : undefined} />
+      <TextField id="c-name" label="Nome" value={f.name} onChange={(e) => set("name", e.target.value)} hint={!saved && f.name ? `Endereço: ${catPath(slugify(f.name))}` : undefined} />
       <section className="gn-stack gn-stack--s" aria-labelledby="c-photos">
         <h2 id="c-photos">Fotografias</h2>
         <PhotoManager photos={f.photos} onChange={(photos) => set("photos", photos)} altFor={(n) => `${f.name || "Gato"}, foto ${n}`} previews={CAT_PREVIEWS} />

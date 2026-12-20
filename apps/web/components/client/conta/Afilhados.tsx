@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { debitStatusLabel, debitStatusTone, sponsorEmailUpdatesLabel, sponsorEmailUpdatesSchema, type SponsorEmailUpdates, type SponsorView } from "@gn/domain";
+import { catPath, debitStatusLabel, debitStatusTone, sponsorEmailUpdatesLabel, sponsorEmailUpdatesSchema, type SponsorEmailUpdates, type SponsorView } from "@gn/domain";
 import { Badge, Button, ChoiceList, Notice, photoFocus, photoSizes } from "@gn/ui";
 import { padrinhosClient, type Afilhados as AfilhadosData } from "@/lib/padrinhos";
 import { SignIn } from "./SignIn";
@@ -140,7 +140,7 @@ function Afilhado({ s, debitAvailable, act }: { s: SponsorView; debitAvailable: 
             ))}
           </ol>
         )}
-        <p className="small"><a href={`/adotar/${cat.slug}`}>A história {d} {cat.name}</a></p>
+        <p className="small"><a href={catPath(cat.slug)}>A história {d} {cat.name}</a></p>
       </section>
 
       {s.state !== "terminado" ? (

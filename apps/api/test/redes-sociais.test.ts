@@ -55,7 +55,7 @@ describe("gato do dia", () => {
     const daily = (await list()).filter((p) => p.source === "gato-do-dia");
     expect(daily).toHaveLength(1);
     expect(daily[0]).toMatchObject({ status: "aprovada", scheduledFor: "2026-11-02T18:00:00.000Z", postTitle: "Tobias" });
-    expect(daily[0]!.text).toContain("https://gatosdeninguem.pt/adotar/tobias");
+    expect(daily[0]!.text).toContain("https://gatosdeninguem.pt/gatos/tobias");
     // Demo photos are WebP: Instagram is left out and the note says why.
     expect(daily[0]!.channels).toEqual(["facebook-post"]);
     expect(daily[0]!.note).toMatch(/Instagram.*JPG/);

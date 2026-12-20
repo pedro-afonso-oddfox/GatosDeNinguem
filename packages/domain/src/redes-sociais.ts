@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ageLabel, appealAskLabel, type AppealKind, type Cat, type Post, type PostAppeal } from "./content";
+import { catPath, ageLabel, appealAskLabel, type AppealKind, type Cat, type Post, type PostAppeal } from "./content";
 import { lisbonToUtc } from "./escalas";
 import { autoApprove, nextRepeat, postUrl, promotionChannelSchema, SOCIAL_TEXT_MAX, type Promotion, type PromotionChannel, type PromotionSource } from "./promocao";
 
@@ -164,7 +164,7 @@ const join = (lines: (string | false | undefined)[]) => lines.filter((l): l is s
 
 /** Where a cat publication points: its adoption page, or its sponsorship page while it is recovering. */
 export function catLink(cat: Pick<Cat, "slug" | "status">) {
-  return cat.status === "para-adocao" ? `/adotar/${cat.slug}` : `/apadrinhar/${cat.slug}`;
+  return cat.status === "para-adocao" ? catPath(cat.slug) : `/apadrinhar/${cat.slug}`;
 }
 
 function facts(cat: Cat) {

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
-import { alertAgeGroups, unseenNewCats, noAlertFilters, type AlertAgeGroup, type CatAlertFilters } from "@gn/domain";
+import { catPath, alertAgeGroups, unseenNewCats, noAlertFilters, type AlertAgeGroup, type CatAlertFilters } from "@gn/domain";
 import { Button, Checkbox, Modal, Notice, TextField, photoFocus, photoSizes } from "@gn/ui";
 import { markCatSeen, pushSetup, seenCats, signUpForAlerts, subscribeThisDevice } from "@/lib/alertas";
 import { splitLang } from "@/lib/i18n/config";
@@ -244,7 +244,7 @@ export function NewCatPrompt({ cats }: { cats: NewCat[] }) {
             </div>
             <p className="new-cat__summary">{cat.summary}</p>
             <div className="new-cat__actions">
-              <Button href={l(`/adotar/${cat.slug}`)} block onClick={close}>{t({ pt: `Conhecer ${female ? "a" : "o"} ${cat.name}`, en: `Meet ${cat.name}`, es: `Conocer a ${cat.name}`, fr: `Découvrir ${cat.name}` })}</Button>
+              <Button href={l(catPath(cat.slug))} block onClick={close}>{t({ pt: `Conhecer ${female ? "a" : "o"} ${cat.name}`, en: `Meet ${cat.name}`, es: `Conocer a ${cat.name}`, fr: `Découvrir ${cat.name}` })}</Button>
               {more > 0 ? (
                 <Button href={l("/adotar")} variant="secondary" block onClick={close}>
                   {more === 1

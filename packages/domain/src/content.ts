@@ -365,3 +365,10 @@ export const statusLabel: Record<CatStatus, string> = {
   reservado: "Reservado",
   adotado: "Já foi adotado",
 };
+
+/**
+ * A cat's page on the site. One address for its whole life, whatever its status: the page itself shows the adoption
+ * details while it waits and its happy ending once adopted, so no address is created or dropped when the status
+ * changes (good for shared links and search engines). The old /adotar/<slug> addresses redirect here permanently.
+ */
+export const catPath = (slug: string) => `/gatos/${slug}`;
