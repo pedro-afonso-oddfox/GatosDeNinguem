@@ -40,3 +40,9 @@ export const SOCIAL_PREVIEWS: PhotoPreview[] = [
 export const LETTER_PREVIEWS: PhotoPreview[] = [
   { label: "Novidade aos padrinhos", aspect: 4 / 3, width: "12rem" },
 ];
+
+/** The family photo of a happy ending: the cards in Finais felizes, and the cat's page. */
+export const HAPPY_ENDING_PREVIEWS: PhotoPreview[] = [
+  { label: "Cartão de final feliz", aspect: 5 / 4, width: "10rem" },
+  { label: "Ficha do gato", aspect: 4 / 3, width: "12rem" },
+];

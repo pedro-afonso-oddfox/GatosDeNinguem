@@ -4,7 +4,8 @@ import { ageLabel, formatDate, formatMonthYear, statusLabel, type CatStatus, typ
 import { Badge, Button, Checkbox, ChoiceList, Notice, TextArea, TextField } from "@gn/ui";
 import { InstagramDrafts } from "../components/InstagramDrafts";
 import { PhotoManager } from "../components/PhotoManager";
-import { CAT_PREVIEWS } from "../lib/previews";
+import { CAT_PREVIEWS, HAPPY_ENDING_PREVIEWS } from "../lib/previews";
+import { SinglePhoto, type AdjustedPhoto } from "../components/SinglePhoto";
 import { TranslationsPanel, type Translations } from "../components/TranslationsPanel";
 import { errorMessage, useApi } from "../lib/api";
 import { photoSrc } from "../lib/photos";
@@ -99,13 +100,34 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
     // A new cat has usually just arrived; a cat from Instagram may have been at the gatil for a while.
     arrivedAt: saved ? saved.arrivedAt ?? "" : draft ? "" : new Date().toISOString().slice(0, 10),
     translations: cat?.translations as Translations | undefined,
+    happyText: cat?.happyEnding?.text ?? "",
+    happyPhoto: cat?.happyEnding?.photo as AdjustedPhoto | undefined,
+    adopterConsent: cat?.happyEnding?.adopterConsent ?? false,
+    adopterName: cat?.happyEnding?.adopterName ?? "",
+    adopterTown: cat?.happyEnding?.adopterTown ?? "",
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+
+  /** Kept even while the cat is not "adotado" (the site only shows it then), so a wrong click loses nothing. */
+  const happyEnding = (): CatInput["happyEnding"] => {
+    const text = f.happyText.trim();
+    if (!text && !f.happyPhoto) return undefined;
+    const name = f.adopterName.trim();
+    const town = f.adopterTown.trim();
+    return {
+      text,
+      photo: f.happyPhoto ? { ...f.happyPhoto, alt: `${f.name || "Gato"} com a nova família` } : undefined,
+      adopterConsent: f.adopterConsent && Boolean(name || town),
+      adopterName: name || undefined,
+      adopterTown: town || undefined,
+    };
+  };
 
   const save = useMutation({
     mutationFn: async () => {
       if (f.photos.length === 0) throw new Error("Adicione pelo menos uma fotografia.");
       if (f.photos.some((p) => p.alt.trim().length < 3)) throw new Error("Escreva uma descrição curta em cada fotografia.");
+      if (f.status === "adotado" && f.happyPhoto && !f.happyText.trim()) throw new Error("Escreva umas palavras sobre o final feliz, ou tire a fotografia da família.");
       const input: CatInput = {
         slug: saved?.slug ?? slugify(f.name),
         name: f.name,
@@ -128,7 +150,7 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
         arrivedAt: f.arrivedAt || undefined,
         listedAt: cat?.listedAt,
         adoptedAt: cat?.adoptedAt,
-        happyEnding: cat?.happyEnding,
+        happyEnding: happyEnding(),
         translations: f.translations as CatInput["translations"],
       };
       if (saved) return api.updateCat(saved.id, input);
@@ -176,6 +198,18 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
       <Checkbox id="c-ster" label="Esterilizado" checked={f.sterilized} onChange={(v) => set("sterilized", v)} />
       <Checkbox id="c-vac" label="Vacinado" checked={f.vaccinated} onChange={(v) => set("vaccinated", v)} />
       <Checkbox id="c-chip" label="Com chip" checked={f.microchipped} onChange={(v) => set("microchipped", v)} />
+      {f.status === "adotado" ? (
+        <section className="gn-stack gn-stack--s happy-ending" aria-labelledby="c-happy">
+          <h2 id="c-happy">Final feliz</h2>
+          <p className="small muted">Aparece no site em «Finais felizes» e na página d{f.sex === "femea" ? "a" : "o"} {f.name || "gato"}. Sem texto, o site mostra o resumo e a primeira fotografia.</p>
+          <TextArea id="c-happy-text" label="Como está agora?" hint="Por exemplo: a Mia já dorme no sofá e manda beijinhos a todos os voluntários." rows={3} value={f.happyText} onChange={(e) => set("happyText", e.target.value)} />
+          <SinglePhoto label={`Fotografia d${f.sex === "femea" ? "a" : "o"} ${f.name || "gato"} com a nova família (opcional)`} value={f.happyPhoto} onChange={(p) => set("happyPhoto", p)} previews={HAPPY_ENDING_PREVIEWS} />
+          <TextField id="c-adopter-name" label="Nome de quem adotou (opcional)" value={f.adopterName} onChange={(e) => set("adopterName", e.target.value)} />
+          <TextField id="c-adopter-town" label="Terra (opcional)" value={f.adopterTown} onChange={(e) => set("adopterTown", e.target.value)} />
+          <Checkbox id="c-adopter-ok" label="A família autorizou mostrar o nome e a terra no site" checked={f.adopterConsent} onChange={(v) => set("adopterConsent", v)} />
+          {!f.adopterConsent && (f.adopterName || f.adopterTown) ? <p className="small">Sem esta autorização, o nome e a terra ficam guardados aqui mas não aparecem no site.</p> : null}
+        </section>
+      ) : null}
       <TranslationsPanel
         id="c-tr"
         fields={[
@@ -183,7 +217,7 @@ function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramD
           { key: "story", label: "História", long: true },
           { key: "traits", label: "Características", list: true },
           ...(f.specialNeeds ? [{ key: "specialNeeds", label: "Cuidados especiais" }] : []),
-          ...(cat?.happyEnding?.text ? [{ key: "happyEndingText", label: "Final feliz", long: true }] : []),
+          ...(f.happyText ? [{ key: "happyEndingText", label: "Final feliz", long: true }] : []),
         ]}
         value={f.translations}
         onChange={(t) => set("translations", t)}
