@@ -7,7 +7,7 @@ import { NewsletterForm } from "./forms/NewsletterForm";
 /** Provisional: the association has no TikTok account yet. Change it here once the account exists. */
 const TIKTOK_URL = "https://www.tiktok.com/@gatosdeninguem";
 
-/** Oddfox made the site for free. The link opens its site in the same language, tagged so Oddfox can count these visits. */
+/** Credit to Oddfox, who made the site. The link opens its site in the same language, tagged so Oddfox can count these visits. */
 const oddfoxUrl = (lang: string) =>
   `https://oddfox.pt/${lang === "en" ? "" : `${lang}/`}?utm_source=gatosdeninguem&utm_medium=site&utm_campaign=made_by`;
 
@@ -91,7 +91,7 @@ export function Footer() {
                   <ellipse cx="78" cy="112" rx="7" ry="8.5" fill="#16133A" /><ellipse cx="122" cy="112" rx="7" ry="8.5" fill="#16133A" />
                   <ellipse cx="100" cy="140" rx="10" ry="7" fill="#16133A" /><path d="M90 152 Q100 160 110 152" fill="none" stroke="#16133A" strokeWidth="3.5" strokeLinecap="round" />
                 </svg>
-                {t({ pt: "Site feito pela Oddfox, de graça e com carinho.", en: "Site made by Oddfox, for free and with love.", es: "Web hecha por Oddfox, gratis y con cariño.", fr: "Site créé par Oddfox, gratuitement et avec soin." })}
+                {t({ pt: "Feito pela Oddfox, com carinho.", en: "Made by Oddfox, with love.", es: "Hecho por Oddfox, con cariño.", fr: "Créé par Oddfox, avec soin." })}
               </a>
             </p>
           </div>
