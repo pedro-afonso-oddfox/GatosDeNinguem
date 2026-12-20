@@ -1,4 +1,4 @@
-import { unzipSync } from "fflate";
+import { inflateSync } from "fflate";
 
 /** A WhatsApp export as the phone gives it: the conversation's text, and the photos when "Incluir multimédia" was chosen. */
 export type ChatFile = { text: string; photos: Map<string, File> };
@@ -16,27 +16,105 @@ function readBytes(file: Blob) {
 }
 
 const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b;
+const u16 = (b: Uint8Array, i: number) => b[i]! | (b[i + 1]! << 8);
+const u32 = (b: Uint8Array, i: number) => (b[i]! | (b[i + 1]! << 8) | (b[i + 2]! << 16)) + b[i + 3]! * 0x1000000;
+const u64 = (b: Uint8Array, i: number) => u32(b, i) + u32(b, i + 4) * 0x100000000;
 
-/** Reads the .txt, or the .zip with the .txt and photos inside (iPhone always sends a .zip). */
+type Entry = { name: string; method: number; size: number; offset: number };
+
+const TOO_BIG = "Não foi possível abrir este ficheiro .zip. Exporte a conversa outra vez ou, se for muito grande, escolha «Sem multimédia».";
+
+/**
+ * Lists a zip's files from its central directory, reading only the end of the file. An export with photos and
+ * videos of a busy group can be hundreds of megabytes (or more): it is never read whole into memory.
+ */
+async function zipEntries(file: Blob): Promise<Entry[]> {
+  const tailSize = Math.min(file.size, 65_557);
+  const tail = await readBytes(file.slice(file.size - tailSize));
+  let eocd = -1;
+  for (let i = tail.length - 22; i >= 0; i--) if (u32(tail, i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error(TOO_BIG);
+  let count = u16(tail, eocd + 10);
+  let dirSize = u32(tail, eocd + 12);
+  let dirOffset = u32(tail, eocd + 16);
+  // ZIP64 (very big exports): the real numbers are in the ZIP64 record.
+  if (dirOffset === 0xffffffff || count === 0xffff) {
+    const loc = eocd - 20;
+    if (loc < 0 || u32(tail, loc) !== 0x07064b50) throw new Error(TOO_BIG);
+    const rec = await readBytes(file.slice(u64(tail, loc + 8), u64(tail, loc + 8) + 56));
+    if (u32(rec, 0) !== 0x06064b50) throw new Error(TOO_BIG);
+    count = u64(rec, 32); dirSize = u64(rec, 40); dirOffset = u64(rec, 48);
+  }
+  const dir = await readBytes(file.slice(dirOffset, dirOffset + dirSize));
+  const out: Entry[] = [];
+  const decoder = new TextDecoder("utf-8");
+  for (let p = 0, n = 0; n < count && p + 46 <= dir.length; n++) {
+    if (u32(dir, p) !== 0x02014b50) throw new Error(TOO_BIG);
+    const method = u16(dir, p + 10);
+    let size = u32(dir, p + 20);
+    const nameLen = u16(dir, p + 28), extraLen = u16(dir, p + 30), commentLen = u16(dir, p + 32);
+    let offset = u32(dir, p + 42);
+    const name = decoder.decode(dir.subarray(p + 46, p + 46 + nameLen));
+    // ZIP64 extra field with the real size and offset.
+    for (let e = p + 46 + nameLen; e + 4 <= p + 46 + nameLen + extraLen;) {
+      const id = u16(dir, e), len = u16(dir, e + 2);
+      if (id === 0x0001) {
+        let q = e + 4;
+        if (u32(dir, p + 24) === 0xffffffff) q += 8;
+        if (size === 0xffffffff) { size = u64(dir, q); q += 8; }
+        if (offset === 0xffffffff) offset = u64(dir, q);
+      }
+      e += 4 + len;
+    }
+    out.push({ name, method, size, offset });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}
+
+/** One file's bytes, as a slice of the zip (no copy) when it is stored, or inflated when compressed. */
+async function entryBlob(file: Blob, e: Entry, type: string): Promise<Blob> {
+  const head = await readBytes(file.slice(e.offset, e.offset + 30));
+  if (u32(head, 0) !== 0x04034b50) throw new Error(TOO_BIG);
+  const start = e.offset + 30 + u16(head, 26) + u16(head, 28);
+  const raw = file.slice(start, start + e.size);
+  if (e.method === 0) return raw.slice(0, raw.size, type);
+  if (e.method === 8) return new Blob([inflateSync(await readBytes(raw))], { type });
+  throw new Error(TOO_BIG);
+}
+
+/** Reads the .txt, or the .zip with the .txt and photos inside (iPhone always sends a .zip). Videos and audio are skipped. */
 export async function readChatFile(file: Blob): Promise<ChatFile> {
-  const bytes = await readBytes(file);
-  if (!isZip(bytes)) return { text: new TextDecoder("utf-8").decode(bytes), photos: new Map() };
-  let entries: Record<string, Uint8Array>;
+  const start = await readBytes(file.slice(0, 4));
+  if (!isZip(start)) return { text: new TextDecoder("utf-8").decode(await readBytes(file)), photos: new Map() };
+  let entries: Entry[];
   try {
-    entries = unzipSync(bytes);
+    entries = await zipEntries(file);
   } catch {
-    throw new Error("Não foi possível abrir este ficheiro .zip. Exporte a conversa outra vez.");
+    throw new Error(TOO_BIG);
   }
-  const names = Object.keys(entries);
-  const chat = names.find((n) => /(^|\/)_chat\.txt$/i.test(n)) ?? names.find((n) => /\.txt$/i.test(n));
+  const files = entries.filter((e) => !e.name.endsWith("/"));
+  const chat = files.find((e) => /(^|\/)_chat\.txt$/i.test(e.name)) ?? files.find((e) => /\.txt$/i.test(e.name));
   if (!chat) throw new Error("Este .zip não tem a conversa (.txt). Use «Exportar conversa» no WhatsApp.");
-  const photos = new Map<string, File>();
-  for (const n of names) {
-    if (!PHOTO.test(n)) continue;
-    const base = n.split("/").pop()!;
-    photos.set(base, new File([entries[n]!], base, { type: photoType(base) }));
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8").decode(await readBytes(await entryBlob(file, chat, "text/plain")));
+  } catch {
+    throw new Error(TOO_BIG);
   }
-  return { text: new TextDecoder("utf-8").decode(entries[chat]), photos };
+  const photos = new Map<string, File>();
+  for (const e of files) {
+    if (!PHOTO.test(e.name)) continue;
+    const base = e.name.split("/").pop()!;
+    // Photos stay inside the zip until they are shown or sent; a compressed one is opened only if small.
+    if (e.method !== 0 && e.size > 15_000_000) continue;
+    try {
+      photos.set(base, new File([await entryBlob(file, e, photoType(base))], base, { type: photoType(base) }));
+    } catch {
+      // A photo that cannot be read is simply left out.
+    }
+  }
+  return { text, photos };
 }
 
 /** Recognises a WhatsApp export among shared files. */
