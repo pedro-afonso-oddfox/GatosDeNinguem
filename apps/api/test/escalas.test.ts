@@ -92,6 +92,10 @@ describe("back office", () => {
     expect(confirmed.json()).toMatchObject({ id: asked.id, active: true });
   });
 
+  it("tells the site the monthly debit is off while no payment provider is set up", async () => {
+    expect((await req("GET", "/padrinhos/debito")).json()).toEqual({ available: false });
+  });
+
   it("refuses sponsorship requests for unknown cats or with too little", async () => {
     expect((await req("POST", "/escalas/padrinhos/pedido", { catSlug: "nao-existe", name: "Ana", email: "ana@example.pt", monthlyAmount: 10, consent: true })).statusCode).toBe(404);
     expect((await req("POST", "/escalas/padrinhos/pedido", { catSlug: "tobias", name: "Ana", email: "ana@example.pt", monthlyAmount: 1, consent: true })).statusCode).toBe(400);

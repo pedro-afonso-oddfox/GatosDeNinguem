@@ -56,6 +56,10 @@ const sponsorships = async () => (await req("GET", "/escalas/padrinhos", undefin
 describe("sponsoring with an automatic debit", () => {
   let id: string;
 
+  it("tells the site the monthly debit is on", async () => {
+    expect((await req("GET", "/padrinhos/debito")).json()).toEqual({ available: true });
+  });
+
   it("sends the godparent to the provider's secure page, for the amount they chose, every month", async () => {
     const res = await req("POST", "/escalas/padrinhos/pedido", { catSlug: "mia", name: "Carla Dias", email: "carla@exemplo.pt", monthlyAmount: 12, newsByEmail: true, consent: true });
     expect(res.statusCode).toBe(201);

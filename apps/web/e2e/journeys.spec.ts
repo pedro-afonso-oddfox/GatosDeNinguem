@@ -179,6 +179,19 @@ test("sponsor: Apadrinhar leads to sponsoring that cat, not to adopting it", asy
   await expect(page.getByText("Obrigado! Tobias agradece.")).toBeVisible();
 });
 
+test("sponsor: while the direct debit is not set up, it is not offered", async ({ page }) => {
+  await page.route("**/api/padrinhos/debito", (route) => route.fulfill({ json: { available: false } }));
+  await page.goto("/apadrinhar/tobias");
+  await page.getByRole("button", { name: "Quero apadrinhar o Tobias" }).click();
+  await expect(page.getByText("Para já, combinamos a contribuição consigo")).toBeVisible();
+  await expect(page.getByText("Débito direto todos os meses")).toHaveCount(0);
+  await page.getByLabel("O seu nome").fill("Ana Lima");
+  await page.getByLabel("Email", { exact: true }).fill("ana@example.pt");
+  await page.getByText("Tenho 18 anos ou mais e aceito").click();
+  await page.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(page.getByText("Entramos em contacto nos próximos dias para combinar a contribuição")).toBeVisible();
+});
+
 test("descobrir: answer questions, see a match with reasons, save a cat", async ({ page }) => {
   await page.goto("/adotar/descobrir");
   const answers = ["Não", "Não tenho", "Muito, estou quase sempre em casa", "Um gato calmo, de colo", "Prefiro que não"];

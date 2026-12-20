@@ -35,6 +35,22 @@ export async function requestSponsorship(data: unknown): Promise<SubmitResult & 
   }
 }
 
+/**
+ * Whether the monthly direct debit can be offered (the association's payment account is connected).
+ * Only a clear "no" hides it; the static demo shows it as it will look once set up.
+ */
+export async function debitAvailable(): Promise<boolean> {
+  if (STATIC_DEMO) return true;
+  try {
+    const res = await fetch("/api/padrinhos/debito");
+    if (!res.ok) return true;
+    const body = (await res.json().catch(() => ({}))) as { available?: unknown };
+    return body.available !== false;
+  } catch {
+    return true;
+  }
+}
+
 type Issue = { path: (string | number)[]; message: string };
 type Schema = { safeParse(data: unknown): { success: true } | { success: false; error: { issues: Issue[] } } };
 

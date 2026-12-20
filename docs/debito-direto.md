@@ -39,7 +39,7 @@ pedidos ao apoio.
    - `PUBLIC_SITE_URL` = endereço do site (para o regresso depois do IBAN e para os links nos emails)
    - `RESEND_API_KEY` (já usado para os códigos de entrada) para as novidades por email; opcional `SPONSOR_EMAIL_FROM`, por exemplo `Gatos de Ninguém <padrinhos@gatosdeninguem.pt>`
 
-Sem as duas chaves Stripe, tudo continua a funcionar como antes: o pedido fica "por confirmar" e a equipa combina o pagamento com a pessoa.
+Sem as duas chaves Stripe, o formulário de apadrinhar não mostra a opção "Débito direto" (o site pergunta à API em `GET /padrinhos/debito`): o pedido fica "por confirmar" e a equipa combina o pagamento com a pessoa. Assim que as chaves estiverem no Render, a opção aparece e quem a escolhe vai diretamente para a página da Stripe onde escreve o IBAN.
 
 ## Experimentar primeiro (modo de teste)
 
