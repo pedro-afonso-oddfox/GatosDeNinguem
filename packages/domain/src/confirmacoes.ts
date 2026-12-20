@@ -69,10 +69,10 @@ export const confirmationTemplatesSchema = z.object(
 export type ConfirmationTemplates = z.infer<typeof confirmationTemplatesSchema>;
 
 const sign = {
-  pt: "Um abraço,\nA equipa Gatos de Ninguém",
-  en: "Warm wishes,\nThe Gatos de Ninguém team",
-  es: "Un abrazo,\nEl equipo de Gatos de Ninguém",
-  fr: "Bien amicalement,\nL'équipe Gatos de Ninguém",
+  pt: "Um abraço,\nOs voluntários dos Gatos de Ninguém",
+  en: "Warm wishes,\nThe Gatos de Ninguém volunteers",
+  es: "Un abrazo,\nLos voluntarios de Gatos de Ninguém",
+  fr: "Bien amicalement,\nLes bénévoles de Gatos de Ninguém",
 } satisfies Record<ConfirmationLang, string>;
 
 const t = (subject: string, lines: string[], lang: ConfirmationLang): ConfirmationText => ({ subject, body: [...lines, "", sign[lang]].join("\n") });
