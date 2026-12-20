@@ -27,6 +27,11 @@ const config: NextConfig = {
     { source: MANAGEMENT_PATH, destination: `${MANAGEMENT_PATH}/index.html` },
     { source: `${MANAGEMENT_PATH}/:path*`, destination: `${MANAGEMENT_PATH}/index.html` },
   ],
+  // Easy to guess, since Finais felizes is in the Adotar menu.
+  redirects: staticExport ? undefined : async () => [
+    { source: "/adotar/finais-felizes", destination: "/finais-felizes", permanent: true },
+    { source: "/:lang(en|es|fr)/adotar/finais-felizes", destination: "/:lang/finais-felizes", permanent: true },
+  ],
   // Static hosting cannot send headers; the real deploy does.
   headers: staticExport ? undefined : async () => {
     return [

@@ -99,7 +99,11 @@ export async function listCats(status?: Cat["status"]): Promise<PublicCat[]> {
 }
 
 export async function getCat(slug: string): Promise<PublicCat | undefined> {
-  if (API_URL) return api<PublicCat>(`/cats/${encodeURIComponent(slug)}`);
+  if (API_URL) {
+    const found = await api<PublicCat>(`/cats/${encodeURIComponent(slug)}`);
+    // "/cats/finais-felizes" is the list of happy endings, not a cat: /adotar/finais-felizes must be "not found", not an error.
+    return found && !Array.isArray(found) && typeof found.slug === "string" ? found : undefined;
+  }
   const cat = seedCats.find((c) => c.slug === slug);
   return cat && toPublic(cat);
 }

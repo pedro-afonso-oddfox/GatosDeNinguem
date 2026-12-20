@@ -21,18 +21,23 @@ const triOptions = [{ value: "sim", label: "Sim" }, { value: "nao", label: "Não
 export function GatosPage() {
   const api = useApi();
   const cats = useQuery({ queryKey: ["cats"], queryFn: () => api.cats() });
-  const [editing, setEditing] = useState<Cat | "novo" | { draft: InstagramDraft }>();
+  const [editing, setEditing] = useState<Cat | "novo" | "final-feliz" | { draft: InstagramDraft }>();
 
   if (editing) {
     const close = () => setEditing(undefined);
     if (editing === "novo") return <CatForm onClose={close} />;
+    if (editing === "final-feliz") return <CatForm prefill={{ status: "adotado" }} origin={pastAdoption} onClose={close} />;
     if ("draft" in editing) return <CatForm draft={editing.draft} onClose={close} />;
     return <CatForm cat={editing} onClose={close} />;
   }
   return (
     <div className="gn-stack gn-stack--m">
       <h1>Gatos</h1>
-      <div><Button onClick={() => setEditing("novo")}>Adicionar gato</Button></div>
+      <div className="action-row">
+        <Button onClick={() => setEditing("novo")}>Adicionar gato</Button>
+        <Button variant="secondary" onClick={() => setEditing("final-feliz")}>Adicionar final feliz</Button>
+      </div>
+      <p className="small muted">Os finais felizes aparecem no site quando um gato está como «{statusLabel.adotado}». Para um gato que ainda está na lista, abra-o e mude a situação. Para um gato adotado antes do site novo, use «Adicionar final feliz».</p>
       <InstagramDrafts onReview={(draft) => setEditing({ draft })} />
       <h2>Todos os gatos</h2>
       {cats.isError ? <Notice tone="error" title="Erro">{errorMessage(cats.error)}</Notice> : null}
@@ -52,6 +57,12 @@ export function GatosPage() {
     </div>
   );
 }
+
+/** A cat adopted before the new site, added only for its happy ending. */
+const pastAdoption = {
+  title: "Novo final feliz",
+  notice: <Notice tone="info" title="Um gato que já foi adotado">Preencha o nome, uma fotografia e o «Final feliz» mais abaixo. Aparece logo no site em «Finais felizes».</Notice>,
+};
 
 /** A new cat's form filled in from what an Instagram post seems to say. */
 function fromDraft(d: InstagramDraft) {
