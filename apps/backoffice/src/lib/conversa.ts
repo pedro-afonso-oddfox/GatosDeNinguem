@@ -107,6 +107,54 @@ async function scanForChat(file: Blob, limit = 2000): Promise<Entry | undefined>
   return undefined;
 }
 
+/**
+ * Plan C: looks for the conversation's own header anywhere in the file, a piece at a time. Used when neither the
+ * index nor the walk from the start found it (an iPhone export with thousands of photos and videos can have an
+ * index that leaves the conversation out, and entries whose size is only written after their data).
+ */
+async function searchForChat(file: Blob, chunk = 16 * 1024 * 1024): Promise<Entry | undefined> {
+  const decoder = new TextDecoder("utf-8");
+  let fallback: Entry | undefined;
+  // From the end backwards: in the big iPhone exports the conversation comes after the photos and videos.
+  const last = Math.max(0, Math.floor((file.size - 1) / chunk) * chunk);
+  for (let base = last; base >= 0; base -= chunk) {
+    const bytes = await readBytes(file.slice(base, Math.min(file.size, base + chunk + 4096)));
+    const end = Math.min(bytes.length - 30, chunk);
+    for (let i = bytes.indexOf(0x50); i >= 0 && i < end; i = bytes.indexOf(0x50, i + 1)) {
+      if (bytes[i + 1] !== 0x4b || bytes[i + 2] !== 3 || bytes[i + 3] !== 4) continue;
+      const nameLen = u16(bytes, i + 26), extraLen = u16(bytes, i + 28);
+      if (nameLen === 0 || nameLen > 1024 || i + 30 + nameLen > bytes.length) continue;
+      const name = decoder.decode(bytes.subarray(i + 30, i + 30 + nameLen));
+      const own = name.split("/").pop()!;
+      if (!/\.txt$/i.test(own) || own.startsWith("._")) continue;
+      const method = u16(bytes, i + 8);
+      if (method !== 0 && method !== 8) continue;
+      let size = u32(bytes, i + 18);
+      for (let e = i + 30 + nameLen; e + 4 <= i + 30 + nameLen + extraLen && e + 4 <= bytes.length;) {
+        const id = u16(bytes, e), len = u16(bytes, e + 2);
+        if (id === 0x0001 && size === 0xffffffff && len >= 16) size = u64(bytes, e + 12);
+        e += 4 + len;
+      }
+      const start = base + i + 30 + nameLen + extraLen;
+      if (size === 0 || size === 0xffffffff) size = await sizeUntilDescriptor(file, start, method);
+      const entry = { name, method, size, offset: base + i };
+      if (/^_chat\.txt$/i.test(own)) return entry;
+      fallback ??= entry;
+    }
+  }
+  return fallback;
+}
+
+/** Size of an entry whose size is only written after its data (in a "PK 7 8" record). */
+async function sizeUntilDescriptor(file: Blob, start: number, method: number): Promise<number> {
+  const window = await readBytes(file.slice(start, Math.min(file.size, start + 256 * 1024 * 1024)));
+  for (let i = window.indexOf(0x50); i >= 0; i = window.indexOf(0x50, i + 1)) {
+    if (window[i + 1] === 0x4b && ((window[i + 2] === 7 && window[i + 3] === 8) || (window[i + 2] === 3 && window[i + 3] === 4) || (window[i + 2] === 1 && window[i + 3] === 2))) return i;
+  }
+  // Compressed data knows where it ends: the rest of the window is enough.
+  return method === 8 ? window.length : 0;
+}
+
 /** One file's bytes, as a slice of the zip (no copy) when it is stored, or inflated when compressed. */
 async function entryBlob(file: Blob, e: Entry, type: string): Promise<Blob> {
   // A file past the first 4 GB may have its position cut to 32 bits, like the index's.
@@ -141,14 +189,16 @@ export async function readChatFile(file: Blob, options: {
   const isChat = (e: Entry) => !e.name.split("/").pop()!.startsWith("._");
   let chat = files.find((e) => /(^|\/)_chat\.txt$/i.test(e.name) && isChat(e)) ?? files.find((e) => /\.txt$/i.test(e.name) && isChat(e));
   if (!chat) chat = await scanForChat(file).catch(() => undefined);
-  let text: string | undefined;
-  if (chat) {
+  const readText = async (e: Entry | undefined) => {
+    if (!e) return undefined;
     try {
-      text = new TextDecoder("utf-8").decode(await readBytes(await entryBlob(file, chat, "text/plain")));
+      return new TextDecoder("utf-8").decode(await readBytes(await entryBlob(file, e, "text/plain")));
     } catch {
-      text = undefined;
+      return undefined;
     }
-  }
+  };
+  let text = await readText(chat);
+  if (text === undefined) text = await readText(await searchForChat(file).catch(() => undefined));
   // Last resort for files that are not too big: open the whole zip at once, as before.
   if (text === undefined && file.size <= 150_000_000) {
     try {
@@ -162,7 +212,8 @@ export async function readChatFile(file: Blob, options: {
   if (text === undefined) {
     const names = files.map((e) => e.name.split("/").pop()!).filter(Boolean);
     const seen = names.length ? ` Dentro do ficheiro encontrámos: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` e mais ${names.length - 5}` : ""}.` : "";
-    throw new Error(`Este .zip não tem a conversa (.txt).${seen} Use «Exportar conversa» no WhatsApp, de preferência «Sem multimédia».`);
+    const mb = Math.round(file.size / 1_000_000);
+    throw new Error(`Este .zip (${mb} MB) não tem a conversa (.txt).${seen} Use «Exportar conversa» no WhatsApp, de preferência «Sem multimédia».`);
   }
   const photos = new Map<string, File>();
   const wanted = options.photosWanted?.(text);
