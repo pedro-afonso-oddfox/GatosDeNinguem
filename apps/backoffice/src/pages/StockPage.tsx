@@ -96,11 +96,11 @@ function ItemRow({ item, onAction }: { item: StockItem; onAction: (item: StockIt
         <p className="stock-artigo__nome"><strong>{item.name}</strong></p>
         {item.countedAt ? <Badge tone={levelTone[level]}>{stockLevelLabel[level]}</Badge> : <Badge tone="neutral">Por contar</Badge>}
       </div>
-      <p className="stock-artigo__qtd">{item.countedAt ? quantityLabel(item.quantity, item.unit) : "?"} <span className="small muted">(mínimo {quantityLabel(item.minimum, item.unit)})</span></p>
+      <p className="stock-artigo__qtd">{item.countedAt ? quantityLabel(item.quantity, item.unit) : "?"} <span className="stock-artigo__min small muted">Mínimo: {quantityLabel(item.minimum, item.unit)}</span></p>
       <div className="stock-artigo__botoes">
-        <Button variant="secondary" onClick={() => onAction(item, "usado")}>➖ Gastei</Button>
-        <Button variant="secondary" onClick={() => onAction(item, "chegou")}>➕ Chegou</Button>
-        <Button variant="quiet" onClick={() => onAction(item, "contagem")}>Contar</Button>
+        <Button variant="secondary" onClick={() => onAction(item, "usado")}>Gastei</Button>
+        <Button variant="secondary" onClick={() => onAction(item, "chegou")}>Chegou</Button>
+        <Button variant="secondary" onClick={() => onAction(item, "contagem")}>Contar</Button>
       </div>
     </li>
   );
@@ -110,7 +110,7 @@ function MoveForm({ action, isGestor, onDone }: { action: Action; isGestor: bool
   const api = useApi();
   const [author] = useAuthor();
   const { item } = action;
-  const [amount, setAmount] = useState(action.reason === "contagem" ? String(item.countedAt ? item.quantity : "") : "");
+  const [amount, setAmount] = useState(action.reason === "contagem" ? String(item.countedAt ? item.quantity : "") : "1");
   const [donated, setDonated] = useState(true);
   const reason: StockMoveReason = action.reason === "chegou" ? (donated ? "doado" : "chegou") : action.reason;
   const value = Number(amount.replace(",", "."));
@@ -121,13 +121,17 @@ function MoveForm({ action, isGestor, onDone }: { action: Action; isGestor: bool
   });
   const remove = useMutation({ mutationFn: () => api.deleteStockItem(item.id), onSuccess: () => onDone(`${item.name} saiu da lista.`) });
   function submit(e: FormEvent) { e.preventDefault(); if (valid) save.mutate(); }
-  const steps = item.unit === "kg" || item.unit === "litros" ? [1, 5, 10] : [1, 2, 5];
+  const steps = item.unit === "kg" || item.unit === "litros" ? [5, 10, 20] : [2, 5, 10];
   return (
     <form className="gn-stack gn-stack--m" onSubmit={submit}>
-      <TextField id="stock-quantidade" label={`Quantidade (${item.unit})`} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <div className="stock-passo">
+        <Button variant="secondary" onClick={() => setAmount(String(Math.max(0, (Number.isFinite(value) ? value : 0) - 1)))} aria-label="Menos um">−</Button>
+        <TextField id="stock-quantidade" label={`Quantidade (${item.unit})`} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Button variant="secondary" onClick={() => setAmount(String((Number.isFinite(value) ? value : 0) + 1))} aria-label="Mais um">+</Button>
+      </div>
       {reason !== "contagem" ? (
-        <div className="action-row" aria-label="Escolha rápida">
-          {steps.map((n) => <Button key={n} variant="secondary" onClick={() => setAmount(String(n))}>{n}</Button>)}
+        <div className="stock-rapido" role="group" aria-label="Escolha rápida">
+          {steps.map((n) => <Button key={n} variant="secondary" onClick={() => setAmount(String(n))}>{quantityLabel(n, item.unit)}</Button>)}
         </div>
       ) : null}
       {action.reason === "chegou" ? <Checkbox id="stock-doado" label="Foi uma doação" checked={donated} onChange={setDonated} /> : null}

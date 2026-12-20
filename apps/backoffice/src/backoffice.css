@@ -154,3 +154,22 @@ body.bo-menu-open { overflow: hidden; }
 .stock-artigo__botoes { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; }
 .stock-artigo__botoes .gn-btn { min-height: 3rem; }
 .stock-historico summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.stock-artigo__botoes { grid-template-columns: repeat(3, 1fr); }
+.stock-passo { display: grid; grid-template-columns: 3.5rem 1fr 3.5rem; gap: 0.5rem; align-items: end; }
+.stock-passo > .gn-btn { min-height: 3.25rem; font-size: 1.5rem; padding: 0; }
+.stock-passo .gn-input { text-align: center; font-size: 1.4rem; font-weight: 650; }
+
+/* Phones: the day-to-day pages as big tabs at the bottom, the rest in Menu. */
+.bo-tabbar { position: fixed; inset: auto 0 0 0; z-index: 20; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--gn-surface); border-top: 1px solid var(--gn-line); padding-bottom: env(safe-area-inset-bottom); }
+.bo-tabbar__item { display: grid; justify-items: center; gap: 0.15rem; padding: 0.5rem 0.25rem 0.6rem; min-height: 4rem; text-decoration: none; color: var(--gn-ink-soft); font-size: 0.85rem; font-weight: 600; }
+.bo-tabbar__item[aria-current="page"] { color: var(--gn-ink); }
+.bo-tabbar__item[aria-current="page"] .bo-tabbar__icon { background: var(--gn-accent); }
+.bo-tabbar__icon { position: relative; display: grid; place-items: center; width: 3.25rem; height: 2rem; border-radius: 1rem; }
+.bo-tabbar__count { position: absolute; top: -0.3rem; right: 0.1rem; min-width: 1.3rem; height: 1.3rem; border-radius: 1rem; background: var(--gn-ink); color: #fff; font-size: 0.75rem; display: grid; place-items: center; padding-inline: 0.25rem; }
+.bo-shell .bo-main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 64rem) {
+  .bo-tabbar { display: none; }
+  .bo-shell .bo-main { padding-bottom: var(--gn-space-xl); }
+}
+.stock-artigo__min { display: block; }
+.stock-rapido { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-block: 0.75rem; }

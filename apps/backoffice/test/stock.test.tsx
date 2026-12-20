@@ -27,9 +27,11 @@ describe("gatil stock", () => {
   it("a volunteer says a donation arrived with two taps and a number", async () => {
     const api = renderStock();
     const falta = await screen.findByRole("region", { name: /a acabar/ });
-    await userEvent.click(within(falta).getByRole("button", { name: "➕ Chegou" }));
+    await userEvent.click(within(falta).getByRole("button", { name: "Chegou" }));
     const dialog = await screen.findByRole("dialog", { name: "Quanto chegou de Areia aglomerante?" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "5" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "5 sacos" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mais um" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Menos um" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Guardar" }));
     expect(api.moveStock).toHaveBeenCalledWith("areia", { reason: "doado", amount: 5 }, { name: "Maria Silva", accountId: "eq-3" });
     expect(await screen.findByText(/Agora há 7 sacos/)).toBeInTheDocument();
