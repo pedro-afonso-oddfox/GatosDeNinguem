@@ -20,6 +20,10 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
+  if (req.method === "POST" && url.origin === self.location.origin && url.pathname === `${BASE}partilhado`) {
+    event.respondWith(receiveShare(req));
+    return;
+  }
   if (req.method !== "GET" || url.origin !== self.location.origin) return; // the API and fonts go straight to the network
 
   if (req.mode === "navigate") {
@@ -40,6 +44,28 @@ self.addEventListener("fetch", (event) => {
     return res;
   })));
 });
+
+// ----- Something shared to the app from WhatsApp or the gallery (Android: Partilhar › Gestão GN) -----
+// Kept in its own cache until the page (src/lib/partilha.ts) has read it; never sent anywhere by itself.
+const SHARE_CACHE = "gestao-partilha";
+async function receiveShare(req) {
+  try {
+    const form = await req.formData();
+    await caches.delete(SHARE_CACHE);
+    const cache = await caches.open(SHARE_CACHE);
+    const files = [];
+    let i = 0;
+    for (const value of form.getAll("ficheiros")) {
+      if (typeof value === "string") continue;
+      const key = `${BASE}partilha/${i++}`;
+      await cache.put(key, new Response(value, { headers: { "content-type": value.type || "application/octet-stream" } }));
+      files.push({ key, name: value.name || `ficheiro-${i}`, type: value.type });
+    }
+    const meta = { title: form.get("title") || "", text: form.get("text") || "", url: form.get("url") || "", files };
+    await cache.put(`${BASE}partilha/meta`, new Response(JSON.stringify(meta), { headers: { "content-type": "application/json" } }));
+  } catch { /* the page then says nothing arrived */ }
+  return Response.redirect(`${BASE}partilhado`, 303);
+}
 
 /** Stores the newest page and drops the built files that the previous versions used. */
 async function keepPage(res) {

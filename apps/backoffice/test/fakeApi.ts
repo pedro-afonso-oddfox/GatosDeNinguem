@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import {
   channelProblem, checkIn, defaultSocialRules, draftPromotion, editPromotion, expandWeeklyRule, promotionChannelLabel, promotionChannels, type Promotion, seedCats, seedFosterApplications, seedFosterPlacements, seedImpact, seedPages, seedPosts, seedRedirects, seedSeoSettings, seedShifts, seedSponsorLetters, seedSponsorships, signUp,
-  type Shift, type SponsorLetter,
+  type Shift, type SponsorLetter, mergeChatLedger, type ChatLedger,
 } from "@gn/domain";
 import {
   allFeatures, award, balance, defaultPointsRules, earnedTotal, levelFor, seedAccounts, seedBadges, seedChallenges, seedEntries, seedPartners, seedRedemptions,
@@ -34,6 +34,7 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
   let posts = structuredClone(seedPosts);
   let n = 0;
   const id = () => `novo-${++n}`;
+  let chatLedger: ChatLedger = { keys: [] };
   const anyCat = { ages: [], sexes: [], withKids: false, withCats: false, withDogs: false };
   let alertSubscribers: AlertSubscriberView[] = [
     { id: "av-1", channel: "email", email: "marta@exemplo.pt", filters: anyCat, preferences: "Todos os gatos", status: "ativo", createdAt: "2026-10-20T10:00:00.000Z", confirmedAt: "2026-10-20T10:05:00.000Z", alertsSent: 1, lastAlertAt: "2026-10-22T18:00:00.000Z" },
@@ -60,6 +61,8 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
     ...fakeCuidados(now, () => cats),
     ...fakeLoja(now),
     ...fakeStock(now),
+    chatLedger: vi.fn(async () => structuredClone(chatLedger)),
+    markChat: vi.fn(async (u) => { chatLedger = mergeChatLedger(chatLedger, u, now, session.name); return structuredClone(chatLedger); }),
     teamMe: async () => session,
     phoneAlerts: async () => ({ on: true, publicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U", devices: 0 }),
     addAlertPhone: vi.fn(async () => ({ devices: 1 })),

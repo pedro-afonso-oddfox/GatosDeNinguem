@@ -13,5 +13,6 @@ export function manifestForBase(manifest: string, b: string): string {
   const icon = (i: { src: string }) => ({ ...i, src: at(i.src) });
   m.icons = m.icons.map(icon);
   m.shortcuts = (m.shortcuts ?? []).map((s: { url: string; icons?: { src: string }[] }) => ({ ...s, url: at(s.url), icons: s.icons?.map(icon) }));
+  if (m.share_target?.action) m.share_target = { ...m.share_target, action: at(m.share_target.action) };
   return `${JSON.stringify(m, null, 2)}\n`;
 }
