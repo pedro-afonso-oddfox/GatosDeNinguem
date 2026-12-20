@@ -12,7 +12,7 @@ import { InstagramService } from "./instagram/instagram.service";
 import { demoInstagramSource, instagramGraphSource } from "./instagram/source";
 import { deeplTranslator } from "./traducao/translator";
 import { claudeChatReader } from "./whatsapp/chat-reader";
-import { formatFeatures, lisbonNow, lisbonToUtc, parseFeatures, type Account, type CareAlert, type Contact, type PushSubscriptionJson } from "@gn/domain";
+import { designedEmail, formatFeatures, lisbonNow, lisbonToUtc, parseFeatures, type Account, type CareAlert, type Contact, type PushSubscriptionJson } from "@gn/domain";
 import type { OutgoingEmail, PushNotification } from "./common/options";
 
 async function repositories(): Promise<{ repository: ContentRepository; patinhas: PatinhasRepository; photoStore?: PhotoStore }> {
@@ -48,12 +48,16 @@ async function repositories(): Promise<{ repository: ContentRepository; patinhas
 
 /** Sign-in codes go by email through Resend when RESEND_API_KEY is set; otherwise they are only written to the log. */
 async function sendLoginCode(to: Contact, code: string) {
-  const text = `O seu código para entrar no site da Gatos de Ninguém é ${code}. É válido durante 15 minutos.`;
+  const mail = designedEmail(`O seu código: ${code}`, {
+    siteUrl: process.env.PUBLIC_SITE_URL, heading: "O seu código para entrar", highlight: code,
+    body: "Escreva este código no ecrã onde o pediu. É válido durante 15 minutos.",
+    note: "Se não foi você que pediu este código, pode ignorar este email.",
+  });
   if (to.kind === "email" && process.env.RESEND_API_KEY) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
-      body: JSON.stringify({ from: emailFrom(process.env, "LOGIN_EMAIL_FROM"), to: [to.value], subject: `O seu código: ${code}`, text }),
+      body: JSON.stringify({ from: emailFrom(process.env, "LOGIN_EMAIL_FROM"), to: [to.value], subject: mail.subject, text: mail.text, html: mail.html }),
     });
     if (!res.ok) console.error(`[email] Falhou o código de entrada: ${await resendError(res)}`);
     return;
@@ -82,8 +86,11 @@ async function notifyVolunteers(to: Account[], alert: CareAlert) {
       body: JSON.stringify({
         from: emailFrom(process.env, "LOGIN_EMAIL_FROM"),
         to: [person.email],
-        subject: alert.urgent ? `Urgente no gatil: ${alert.catName}` : alert.important ? `Gatil: ${alert.catName} precisa de ajuda` : `Gatil: ${alert.catName}`,
-        text: `${alert.message}\n\nVer e responder: ${site}/conta/gatil\n\nPode silenciar estas mensagens na mesma página.`,
+        ...designedEmail(alert.urgent ? `Urgente no gatil: ${alert.catName}` : alert.important ? `Gatil: ${alert.catName} precisa de ajuda` : `Gatil: ${alert.catName}`, {
+          siteUrl: site, heading: alert.urgent ? `Urgente: ${alert.catName}` : alert.catName, body: alert.message,
+          button: { label: "Ver e responder", url: `${site}/conta/gatil` },
+          note: "Pode silenciar estas mensagens na mesma página.",
+        }),
       }),
     });
     if (!res.ok) console.error(`[email] Falhou o aviso a um voluntário: ${await resendError(res)}`);
@@ -91,7 +98,7 @@ async function notifyVolunteers(to: Account[], alert: CareAlert) {
 }
 
 /** News about a godparent's cat, by email through Resend (the same key as sign-in codes). */
-async function sendSponsorEmail(to: { email: string; name: string }, message: { subject: string; text: string }) {
+async function sendSponsorEmail(to: { email: string; name: string }, message: { subject: string; text: string; html?: string }) {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.warn(`[padrinhos] ${message.subject} (to ${to.email}, no email provider configured)`);
@@ -100,7 +107,7 @@ async function sendSponsorEmail(to: { email: string; name: string }, message: { 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: emailFrom(process.env, "SPONSOR_EMAIL_FROM", "LOGIN_EMAIL_FROM"), to: [to.email], subject: message.subject, text: message.text }),
+    body: JSON.stringify({ from: emailFrom(process.env, "SPONSOR_EMAIL_FROM", "LOGIN_EMAIL_FROM"), to: [to.email], subject: message.subject, text: message.text, html: message.html }),
   });
   if (!res.ok) throw new Error(await resendError(res));
 }
@@ -139,7 +146,7 @@ function promotionPublishers() {
   const tiktok = process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET && process.env.TIKTOK_REFRESH_TOKEN
     ? { tiktok: tiktokPublisher({ clientKey: process.env.TIKTOK_CLIENT_KEY, clientSecret: process.env.TIKTOK_CLIENT_SECRET, refreshToken: process.env.TIKTOK_REFRESH_TOKEN, privacyLevel: process.env.TIKTOK_PRIVACY_LEVEL }) }
     : {};
-  return { ...meta, ...tiktok, ...(key ? { email: resendNewsletterPublisher({ apiKey: key, from }) } : {}) };
+  return { ...meta, ...tiktok, ...(key ? { email: resendNewsletterPublisher({ apiKey: key, from, siteUrl: process.env.PUBLIC_SITE_URL }) } : {}) };
 }
 
 /**

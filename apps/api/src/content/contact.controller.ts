@@ -1,6 +1,6 @@
 import { Body, ConflictException, Controller, Get, HttpCode, Inject, Logger, NotFoundException, Param, Post, Put, ServiceUnavailableException, UseGuards } from "@nestjs/common";
 import {
-  confirmationEmail, confirmationHtml, confirmationKinds, confirmationPlainText, confirmationTemplatesSchema, contactMessageSchema, contactTopicLabels, contactTopics, confirmationLang,
+  confirmationEmail, confirmationHtml, designedEmailHtml, confirmationKinds, confirmationPlainText, confirmationTemplatesSchema, contactMessageSchema, contactTopicLabels, contactTopics, confirmationLang,
   translationLangs, type ConfirmationKind, type ConfirmationTemplates, type ContactMessage,
 } from "@gn/domain";
 import { API_OPTIONS, type ApiOptions, type ContactRecipients, type OutgoingEmail } from "../common/options";
@@ -24,7 +24,7 @@ export class ContactController {
   async send(@Body() body: unknown) {
     if (body && typeof body === "object" && (body as Record<string, unknown>).website_url) return { ok: true };
     const message = parseBody(contactMessageSchema, body);
-    const email = contactEmail(message, this.options.contactRecipients ?? DEFAULT_CONTACT_RECIPIENTS);
+    const email = contactEmail(message, this.options.contactRecipients ?? DEFAULT_CONTACT_RECIPIENTS, this.options.siteUrl);
     if (!this.options.sendEmail) {
       // Demo or email not set up yet: the message is kept in the log so it is not lost.
       this.logger.warn(`Email não configurado (RESEND_API_KEY). Mensagem para ${email.to}:\n${email.subject}\n${email.text}`);
@@ -62,6 +62,10 @@ export class ContactController {
         cc: r.cc?.length ? r.cc : undefined,
         subject: "Teste: os emails do site estão a funcionar",
         text: "Este email foi enviado a partir da app de gestão (Avisos › Emails do site), para confirmar que as mensagens do site chegam a esta caixa.\n\nSe o encontrou no Spam, marque-o como «Não é spam» para os próximos chegarem à caixa de entrada.",
+        html: designedEmailHtml({
+          siteUrl: this.options.siteUrl, heading: "Os emails do site estão a funcionar",
+          body: "Este email foi enviado a partir da app de gestão (Avisos › Emails do site), para confirmar que as mensagens do site chegam a esta caixa.\n\nSe o encontrou no Spam, marque-o como «Não é spam» para os próximos chegarem à caixa de entrada.",
+        }),
       }]);
     } catch (err) {
       this.logger.error(`Falhou o email de teste: ${(err as Error).message}`);
@@ -131,7 +135,7 @@ export class ConfirmationsController {
 
 const exampleValues = (lang: ReturnType<typeof confirmationLang>) => ({ nome: "Maria", gato: "Tobias", assunto: contactTopicLabels[lang].adocao });
 
-export function contactEmail(m: ContactMessage, recipients: ContactRecipients): OutgoingEmail {
+export function contactEmail(m: ContactMessage, recipients: ContactRecipients, siteUrl?: string): OutgoingEmail {
   const topic = contactTopics[m.topic];
   const lines = [
     `Mensagem enviada pelo formulário de contacto do site.`,
@@ -153,5 +157,10 @@ export function contactEmail(m: ContactMessage, recipients: ContactRecipients): 
     replyTo: m.email,
     subject: `[Contacto · ${topic}] ${m.name}`.slice(0, 200),
     text: lines.join("\n"),
+    html: designedEmailHtml({
+      siteUrl, heading: `Mensagem: ${topic}`,
+      body: [`Nome: ${m.name}`, `Email: ${m.email}`, m.phone ? `Telefone: ${m.phone}` : null, m.orderCode ? `Pedido da loja: ${m.orderCode}` : null].filter(Boolean).join("\n") + `\n\n${m.message}`,
+      note: `Para responder, basta carregar em «Responder»: a resposta vai para ${m.email}.`,
+    }),
   };
 }

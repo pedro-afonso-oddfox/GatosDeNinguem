@@ -78,5 +78,7 @@ describe("emails", () => {
     expect(mail.subject).toBe("Notícias do Tobias");
     expect(mail.text).toContain("https://gatos.pt/fotos/x.webp");
     expect(mail.text).toContain("https://gatos.pt/conta/afilhados");
+    expect(mail.html).toContain('<img src="https://gatos.pt/fotos/x.webp"');
+    expect(mail.html).toContain("Tudo sobre o Tobias");
   });
 });

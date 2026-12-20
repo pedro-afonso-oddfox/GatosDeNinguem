@@ -25,3 +25,4 @@ export * from "./stock";
 export * from "./whatsapp";
 export * from "./instagram";
 export * from "./confirmacoes";
+export * from "./email-design";

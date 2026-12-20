@@ -1,4 +1,4 @@
-import { confirmationCatFallback, confirmationEmail, confirmationHtml, confirmationPlainText, confirmationLang, firstName, type ConfirmationKind, type ConfirmationValues } from "@gn/domain";
+import { designedEmailHtml, confirmationCatFallback, confirmationEmail, confirmationHtml, confirmationPlainText, confirmationLang, firstName, type ConfirmationKind, type ConfirmationValues } from "@gn/domain";
 import type { ApiOptions, ContactRecipients, OutgoingEmail } from "./options";
 
 /** Where messages for the association go when CONTACT_EMAIL_TO is not set. */
@@ -61,6 +61,12 @@ export async function notifyAssociation(options: ApiOptions, form: string, field
       `Está guardado na app de gestão: ${managementUrl}`,
       replyTo ? `Para responder, basta carregar em «Responder»: a resposta vai para ${replyTo}.` : `Esta pessoa não deixou email: contacte-a pelo telefone.`,
     ].join("\n"),
+    html: designedEmailHtml({
+      siteUrl: options.siteUrl, heading: `Novo pedido: ${form}`,
+      body: lines.join("\n"),
+      button: { label: "Abrir na app de gestão", url: managementUrl },
+      note: replyTo ? `Para responder, basta carregar em «Responder»: a resposta vai para ${replyTo}.` : "Esta pessoa não deixou email: contacte-a pelo telefone.",
+    }),
   };
   if (!options.sendEmail) {
     console.warn(`[email] Não configurado (RESEND_API_KEY). Pedido "${form}" só ficou na app de gestão.`);
