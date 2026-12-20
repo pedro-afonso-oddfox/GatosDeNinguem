@@ -1,3 +1,4 @@
+import { catPath } from "@gn/domain";
 import { Card } from "@gn/ui";
 import { happyEndingPhoto, type HappyEndingItem } from "@/lib/content";
 import { localizeHappyEnding } from "@/lib/i18n/content";
@@ -18,7 +19,7 @@ export function HappyEndingCard({ item, titleAs = "h3" }: { item: HappyEndingIte
       className="happy-card"
       titleAs={titleAs}
       title={cat.name}
-      href={l(`/adotar/${cat.slug}`)}
+      href={l(catPath(cat.slug))}
       media={{ src: photo.url, alt: photo.alt, focus: photo.focus }}
       subtitle={cat.adoptedAt ? (
         <>

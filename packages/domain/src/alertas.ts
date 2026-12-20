@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ageLabel, type Cat } from "./content";
+import { catPath, ageLabel, type Cat } from "./content";
 
 /**
  * "Avisem-me quando chegarem gatos": visitors leave an email (or allow notifications on their device)
@@ -134,7 +134,7 @@ export function isExpiredPending(s: Pick<CatAlertSubscriber, "status" | "created
 
 /** The email (plain text, like the other emails the association sends) and the notification for one cat. */
 export function catAlertMessage(cat: Pick<Cat, "name" | "slug" | "sex" | "ageYears" | "summary">, siteUrl: string) {
-  const link = `${siteUrl.replace(/\/$/, "")}/adotar/${cat.slug}`;
+  const link = `${siteUrl.replace(/\/$/, "")}${catPath(cat.slug)}`;
   const novo = cat.sex === "femea" ? "nova" : "novo";
   return {
     link,

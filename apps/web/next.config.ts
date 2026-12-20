@@ -31,6 +31,12 @@ const config: NextConfig = {
   redirects: staticExport ? undefined : async () => [
     { source: "/adotar/finais-felizes", destination: "/finais-felizes", permanent: true },
     { source: "/:lang(en|es|fr)/adotar/finais-felizes", destination: "/:lang/finais-felizes", permanent: true },
+    // A cat's page moved from /adotar/<slug> to /gatos/<slug> (December 2026), its address for life whatever its status.
+    // Old links and search results get one permanent redirect (308); /adotar/perguntas and /adotar/descobrir stay.
+    { source: "/adotar/:slug((?!perguntas$|descobrir$)[^/]+)", destination: "/gatos/:slug", permanent: true },
+    { source: "/adotar/:slug/conhecer", destination: "/gatos/:slug/conhecer", permanent: true },
+    { source: "/:lang(en|es|fr)/adotar/:slug((?!perguntas$|descobrir$)[^/]+)", destination: "/:lang/gatos/:slug", permanent: true },
+    { source: "/:lang(en|es|fr)/adotar/:slug/conhecer", destination: "/:lang/gatos/:slug/conhecer", permanent: true },
   ],
   // Static hosting cannot send headers; the real deploy does.
   headers: staticExport ? undefined : async () => {

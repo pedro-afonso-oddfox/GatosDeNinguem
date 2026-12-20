@@ -36,8 +36,8 @@ main { display: block; }
 .muted { color: var(--gn-ink-soft); }
 .small { font-size: var(--gn-text-s); }
 .cat-profile { display: grid; gap: var(--gn-space-l); grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 52rem) { .cat-profile { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
-.cat-profile__photo { width: 100%; border-radius: var(--gn-radius-hand); background: var(--gn-sand); }
+@media (min-width: 52rem) { .cat-profile { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.cat-profile__photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--gn-radius-hand); background: var(--gn-sand); }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.6rem 1rem; margin: 0; }
 .facts div { border-top: 1px solid var(--gn-line); padding: 0.7rem 0; }
 .facts dt { font-size: var(--gn-text-s); color: var(--gn-ink-soft); }
@@ -425,6 +425,13 @@ main:has(> .gn-section--soft:last-child) + .site-footer { margin-top: 0; }
 .cat-profile__gallery .gn-carousel { border-radius: var(--gn-radius-hand); overflow: hidden; background: var(--gn-sand); }
 .cat-profile__gallery .gn-carousel__slide { aspect-ratio: 4 / 3; max-height: none; }
 .cat-profile__gallery .gn-carousel__controls { right: var(--gn-space-s); bottom: var(--gn-space-s); }
+/* Wide screens: the photo and what matters (summary, button, facts) fit in the first screen together, even on a
+   small laptop. The photo is never taller than the screen leaves room for, and the facts sit in three tighter columns. */
+@media (min-width: 52rem) {
+  .cat-profile__photo, .cat-profile__gallery .gn-carousel__slide { max-height: max(16rem, calc(100svh - 17rem)); }
+  .cat-profile .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1rem; }
+  .cat-profile .facts div { padding: 0.5rem 0; }
+}
 /* What the cat goes home with: a short checklist. */
 .goes-home { display: grid; gap: 0.6rem; padding: var(--gn-space-m); border-radius: var(--gn-radius); background: var(--gn-sand); }
 .goes-home h2 { font-size: var(--gn-text-l); margin: 0; }

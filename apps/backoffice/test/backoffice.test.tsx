@@ -159,7 +159,7 @@ describe("Gatos", () => {
     renderAt("/gatos");
     await user.click(await screen.findByRole("button", { name: "Adicionar gato" }));
     await user.type(screen.getByLabelText("Nome"), "Estrela da Meadela");
-    expect(screen.getByText("Endereço: /adotar/estrela-da-meadela")).toBeInTheDocument();
+    expect(screen.getByText("Endereço: /gatos/estrela-da-meadela")).toBeInTheDocument();
   });
 
   it("uploads a new photo, makes it the main one and removes the old one", async () => {

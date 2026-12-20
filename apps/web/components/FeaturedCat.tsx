@@ -1,4 +1,4 @@
-import { isSenior } from "@gn/domain";
+import { catPath, isSenior } from "@gn/domain";
 import { Badge, Button, Container, photoFocus, photoSizes } from "@gn/ui";
 import type { PublicCat } from "@/lib/content";
 import { localizeCat } from "@/lib/i18n/content";
@@ -37,7 +37,7 @@ export function FeaturedCat({ cat: original }: { cat: PublicCat }) {
             </div>
             <p className="featured__story" lang={cat.ptOnly ? "pt-PT" : undefined}>{cat.story}</p>
             <div className="action-row">
-              <Button href={l(`/adotar/${cat.slug}`)}>{t({ pt: `Conhecer ${cat.name}`, en: `Meet ${cat.name}`, es: `Conocer a ${cat.name}`, fr: `Rencontrer ${cat.name}` })}</Button>
+              <Button href={l(catPath(cat.slug))}>{t({ pt: `Conhecer ${cat.name}`, en: `Meet ${cat.name}`, es: `Conocer a ${cat.name}`, fr: `Rencontrer ${cat.name}` })}</Button>
               <Button href={l(`/apadrinhar/${cat.slug}`)} variant="secondary">{t({ pt: "Apadrinhar", en: "Sponsor", es: "Apadrinar", fr: "Parrainer" })}<span className="gn-sr-only"> {cat.name}</span></Button>
             </div>
           </div>

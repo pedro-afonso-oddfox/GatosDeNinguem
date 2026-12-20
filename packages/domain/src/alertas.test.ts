@@ -53,7 +53,7 @@ describe("cat alerts", () => {
     const m = catAlertMessage({ name: "Mimi", slug: "mimi", sex: "femea", ageYears: 2, summary: "Meiga e brincalhona." }, "https://gatosdeninguem.pt/");
     expect(m.subject).toBe("Mimi procura família");
     expect(m.text).toContain("Há uma gata nova para adoção");
-    expect(m.text).toContain("https://gatosdeninguem.pt/adotar/mimi");
+    expect(m.text).toContain("https://gatosdeninguem.pt/gatos/mimi");
   });
 });
 

@@ -73,7 +73,7 @@ export const promotionSchema = z.object({
   /** Title for the list: the post title or the cat's name. */
   postTitle: z.string(),
   postSlug: z.string().optional(),
-  /** Where the publication points, as a path on the site (e.g. /adotar/mia). Events and help requests use their post. */
+  /** Where the publication points, as a path on the site (e.g. /gatos/mia). Events and help requests use their post. */
   link: z.string().optional(),
   eventStartsAt: z.string().datetime().optional(),
   scheduledFor: z.string().datetime(),

@@ -1,5 +1,5 @@
 import { Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, UseGuards } from "@nestjs/common";
-import { redirectSchema, seoSettingsSchema } from "@gn/domain";
+import { catPath, redirectSchema, seoSettingsSchema } from "@gn/domain";
 import { auditSeo, findRedirect, normalisePath, resolveSeo } from "@gn/seo";
 import { randomUUID } from "node:crypto";
 import { AdminGuard } from "../common/admin.guard";
@@ -55,7 +55,7 @@ export class SeoController {
     const [pages, cats, posts] = await Promise.all([this.repo.listPages(), this.repo.listCats(), this.repo.listPosts()]);
     const entries = [
       ...pages.map((p) => ({ id: p.id, kind: "pagina" as const, label: p.heading, path: p.path, seo: resolveSeo(settings, { path: p.path, title: p.heading, description: p.intro, overrides: p.seo }) })),
-      ...cats.map((c) => ({ id: c.id, kind: "gato" as const, label: c.name, path: `/adotar/${c.slug}`, seo: resolveSeo(settings, { path: `/adotar/${c.slug}`, title: `${c.name}, ${c.sex === "femea" ? "gata" : "gato"} para adoção`, description: c.summary, overrides: c.seo }) })),
+      ...cats.map((c) => ({ id: c.id, kind: "gato" as const, label: c.name, path: catPath(c.slug), seo: resolveSeo(settings, { path: catPath(c.slug), title: c.status === "adotado" ? `${c.name} encontrou família` : `${c.name}, ${c.sex === "femea" ? "gata" : "gato"} para adoção`, description: c.summary, overrides: c.seo }) })),
       ...posts.map((p) => ({ id: p.id, kind: "noticia" as const, label: p.title, path: `/noticias/${p.slug}`, seo: resolveSeo(settings, { path: `/noticias/${p.slug}`, title: p.title, description: p.summary, overrides: p.seo }) })),
     ];
     const indexable = entries.filter((e) => e.seo.robots.index);
