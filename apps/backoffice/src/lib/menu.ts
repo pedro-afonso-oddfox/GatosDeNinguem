@@ -15,6 +15,7 @@ export const menu: MenuGroup[] = [
       { href: "/", label: "Hoje", voluntarios: true },
       { href: "/cuidados", label: "Cuidados", voluntarios: true },
       { href: "/escalas", label: "Escalas", voluntarios: true },
+      { href: "/stock", label: "Stock", voluntarios: true },
       { href: "/pedidos", label: "Pedidos" },
     ],
   },

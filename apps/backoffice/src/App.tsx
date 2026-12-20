@@ -8,6 +8,7 @@ import { ApiContext, httpApi, useFeatures, type Api } from "./lib/api";
 import { useTeam, useUnreadAlerts } from "./lib/equipa";
 import { enterTeam, requestTeamCode } from "./lib/equipaApi";
 import { EquipaPage } from "./pages/EquipaPage";
+import { StockPage } from "./pages/StockPage";
 import { AvisosPage } from "./pages/AvisosPage";
 import { CuidadoGatoPage } from "./pages/CuidadoGatoPage";
 import { CuidadosPage } from "./pages/CuidadosPage";
@@ -81,6 +82,7 @@ export function Shell({ api, onLogout, today }: { api: Api; onLogout?: () => voi
                 <Route path="/cuidados" element={<CuidadosPage today={today} />} />
                 <Route path="/cuidados/:catId" element={<CuidadoGatoPage today={today} />} />
                 <Route path="/escalas" element={<EscalasPage today={today} />} />
+                <Route path="/stock" element={<StockPage />} />
                 <Route path="/gatos" element={<GatosPage />} />
                 <Route path="/fotos" element={<OnlyGestor><FotosPage /></OnlyGestor>} />
                 <Route path="/noticias" element={<NoticiasPage />} />

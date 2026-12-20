@@ -2,7 +2,7 @@ import { Button, Card, Container, Grid, Notice, Section } from "@gn/ui";
 import { CampaignMeter } from "@/components/CampaignMeter";
 import { CopyIban } from "@/components/client/CopyIban";
 import { PageHero } from "@/components/PageHero";
-import { getImpact, getPage } from "@/lib/content";
+import { getImpact, getPage, getStockNeeds } from "@/lib/content";
 import { IBAN } from "@/lib/donations";
 import { features } from "@/lib/features";
 import { localizePage } from "@/lib/i18n/content";
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: LangProps) {
 /** Every way of giving, on one page: money now first, then monthly, yearly, shopping and goods. */
 export default async function DonatePage({ params }: LangProps) {
   const { lang, t, l } = await langFrom(params);
-  const [ptPage, impact] = await Promise.all([getPage("/doar"), getImpact()]);
+  const [ptPage, impact, needs] = await Promise.all([getPage("/doar"), getImpact(), getStockNeeds()]);
   const page = localizePage(ptPage, lang);
   const goods = t({ pt: "Doar comida e mantas", en: "Give food and blankets", es: "Donar comida y mantas", fr: "Donner de la nourriture et des couvertures" });
   return (
@@ -63,6 +63,18 @@ export default async function DonatePage({ params }: LangProps) {
         <Container narrow>
           <div className="gn-stack gn-stack--m">
             <h2>{goods}</h2>
+            {needs.length > 0 ? (
+              <div className="falta-agora gn-stack gn-stack--s" aria-labelledby="falta-agora">
+                <h3 id="falta-agora">{t({ pt: "O que nos falta agora", en: "What we are short of right now", es: "Lo que nos falta ahora", fr: "Ce qui nous manque en ce moment" })}</h3>
+                <ul>
+                  {needs.map((n) => (
+                    <li key={n.id} lang="pt-PT">
+                      <strong>{n.name}</strong>{n.notes ? ` (${n.notes})` : ""}{n.level === "acabou" ? <span className="falta-agora__acabou"> {t({ pt: "acabou", en: "ran out", es: "se acabó", fr: "épuisé" })}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <p>{t({ pt: "Aceitamos areia, ração seca, ração húmida para gatinhos e mantas. Entregue no gatil aos sábados de manhã.", en: "We accept litter, dry food, wet food for kittens and blankets. Drop them off at the shelter on Saturday mornings.", es: "Aceptamos arena, pienso seco, comida húmeda para gatitos y mantas. Entréguelos en el refugio los sábados por la mañana.", fr: "Nous acceptons litière, croquettes, pâtée pour chatons et couvertures. Déposez-les au refuge le samedi matin." })}</p>
             <div className="action-row"><Button href={l("/loja#doar-artigos")} variant="secondary">{t({ pt: "Doar artigos para a loja solidária", en: "Give items to the charity shop", es: "Donar artículos a la tienda solidaria", fr: "Donner des objets à la boutique solidaire" })}</Button></div>
           </div>

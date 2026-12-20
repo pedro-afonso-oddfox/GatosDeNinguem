@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { freeSpots, lisbonNow } from "@gn/domain";
+import { freeSpots, lisbonNow, stockLevel } from "@gn/domain";
 import { Button, Grid, InstallApp, Notice, StatTile } from "@gn/ui";
 import { useApi } from "../lib/api";
 import { addDays, dayLabel, lisbonToUtc, timeLabel } from "../lib/dates";
@@ -20,6 +20,8 @@ export function HojePage({ today = new Date() }: { today?: Date }) {
   const fosterAsks = useQuery({ queryKey: ["foster-applications"], queryFn: () => api.fosterApplications(), enabled: isGestor });
   const shopOrders = useQuery({ queryKey: ["shop-orders"], queryFn: () => api.shopOrders(), enabled: isGestor });
   const now = lisbonNow(today);
+  const stock = useQuery({ queryKey: ["stock"], queryFn: () => api.stockItems() });
+  const stockLow = (stock.data ?? []).filter((i) => i.countedAt && stockLevel(i) !== "ok").length;
   const round = useQuery({ queryKey: ["round", now.date], queryFn: () => api.round(now.date) });
   const { unread } = useUnreadAlerts();
   const dosesLeft = (round.data?.items ?? []).filter((r) => !r.given && r.location?.area !== "fora");
@@ -42,6 +44,7 @@ export function HojePage({ today = new Date() }: { today?: Date }) {
       <div className="stats">
         <StatTile value={round.data ? dosesLeft.length : "…"} label={dosesLate.length > 0 ? `doses de medicação por dar hoje (${dosesLate.length} já na hora)` : "doses de medicação por dar hoje"} />
         <StatTile value={open.reduce((n, s) => n + freeSpots(s), 0)} label="vagas por preencher nos próximos 7 dias" />
+        <StatTile value={stock.data ? stockLow : "…"} label={stockLow === 1 ? "coisa a acabar no stock" : "coisas a acabar no stock"} />
         {isGestor ? (
           <>
             <StatTile value={interests.data?.length ?? "…"} label="pedidos para conhecer gatos" />
@@ -56,6 +59,7 @@ export function HojePage({ today = new Date() }: { today?: Date }) {
       <div className="action-row">
         <Button href="/cuidados">Medicação de hoje</Button>
         <Button href="/cuidados?ver=gatil" variant="secondary">Onde estão os gatos</Button>
+        <Button href="/stock" variant="secondary">Stock</Button>
       </div>
       <section className="gn-stack gn-stack--s">
         <h2>Vagas por preencher</h2>

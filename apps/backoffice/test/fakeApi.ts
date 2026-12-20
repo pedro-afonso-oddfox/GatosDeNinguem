@@ -12,6 +12,7 @@ import type { Api } from "../src/lib/api";
 import type { AlertSubscriberView } from "../src/lib/alertasApi";
 import { fakeCuidados } from "./fakeCuidados";
 import { fakeLoja } from "./fakeLoja";
+import { fakeStock } from "./fakeStock";
 
 /** In-memory Api for component tests, built on the same demo data and rules as the server. */
 export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: FeatureFlags = allFeatures, session: TeamSession = { name: "Chave de emergência", role: "gestor", emergency: true }) {
@@ -58,6 +59,7 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
     resendCatAlert: vi.fn(async (catId: string) => { alertsSent = alertsSent.map((a) => (a.catId === catId ? { ...a, emails: 1, problem: undefined as unknown as string } : a)); return alertsSent[0]!; }),
     ...fakeCuidados(now, () => cats),
     ...fakeLoja(now),
+    ...fakeStock(now),
     teamMe: async () => session,
     phoneAlerts: async () => ({ on: true, publicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U", devices: 0 }),
     addAlertPhone: vi.fn(async () => ({ devices: 1 })),

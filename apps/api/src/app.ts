@@ -9,6 +9,7 @@ import { featuresOf } from "./common/feature.guard";
 import { DEFAULT_BODY_LIMIT, installSecurity } from "./common/security";
 import { API_OPTIONS, type ApiOptions } from "./common/options";
 import { EquipaController } from "./equipa/equipa.controller";
+import { StockController } from "./stock/stock.controller";
 import { AdoptionsController } from "./content/adoptions.controller";
 import { CatsController } from "./content/cats.controller";
 import { ContactController } from "./content/contact.controller";
@@ -54,7 +55,7 @@ class AppModule {
     const sponsors = new SponsorService(options);
     return {
       module: AppModule,
-      controllers: [HealthController, FeaturesController, AdoptionsController, ContactController, CatsController, EngagementController, PagesController, PostsController, PartnersController, EscalasController, SeoController, UploadsController, ContaController, PatinhasController, CuidadosController, VoluntarioCuidadosController, PromocoesController, NewsletterSairController, LojaController, PadrinhosController, AlertasController, AlertasGestaoController, TraducoesController, EquipaController],
+      controllers: [HealthController, FeaturesController, AdoptionsController, ContactController, CatsController, EngagementController, PagesController, PostsController, PartnersController, EscalasController, SeoController, UploadsController, ContaController, PatinhasController, CuidadosController, VoluntarioCuidadosController, PromocoesController, NewsletterSairController, LojaController, PadrinhosController, AlertasController, AlertasGestaoController, TraducoesController, EquipaController, StockController],
       providers: [
         { provide: API_OPTIONS, useValue: options },
         { provide: PatinhasService, useValue: new PatinhasService(options, accounts) },

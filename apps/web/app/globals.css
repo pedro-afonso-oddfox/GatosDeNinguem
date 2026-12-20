@@ -651,3 +651,8 @@ main:has(> .gn-section--soft:last-child) + .site-footer { margin-top: 0; }
 
 .contact-aside { border-top: 1px solid var(--gn-line); padding-top: var(--gn-space-m); }
 .site-footer__credit a { display: inline-flex; align-items: center; gap: 6px; }
+
+/* /doar: what the gatil's stock is short of right now (updated by the team in the management app). */
+.falta-agora { background: var(--gn-surface); border-radius: var(--gn-radius); padding: var(--gn-space-m); border-left: 4px solid var(--gn-accent); }
+.falta-agora ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+.falta-agora__acabou { color: var(--gn-danger, #b3261e); font-weight: 600; }

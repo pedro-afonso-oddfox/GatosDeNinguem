@@ -51,3 +51,14 @@ Codes by mobile need an SMS provider (not set up yet); until then they only reac
   group and the usual group. The text is also copied, because WhatsApp on some iPhones drops it when a photo goes along.
   WhatsApp does not let apps post to ordinary groups by themselves (its Groups API only works with groups it
   creates, of at most 8 people, for verified business accounts), so this one tap is deliberate.
+
+## Stock do gatil
+
+Gestão GN › **Stock** (everyone in the team). Each article has a quantity and a minimum; on each one, three big
+buttons: **Gastei**, **Chegou** (donation or bought) and **Contar**. "Começar com a lista habitual" adds the usual
+articles of a gatil, still uncounted: nothing is asked for until someone counts it.
+
+When an article that may be asked to the public (not prescription medication) drops to its minimum, the news post
+**"O que nos falta no gatil"** (`/noticias/o-que-falta-no-gatil`, help request "Falta de recursos") is created or
+updated by itself, the "Falta de recursos" trigger posts it on the social networks every 4 days, and `/doar` shows
+"O que nos falta agora". Once everything is above its minimum, the request is marked resolved. Only gestores remove articles.

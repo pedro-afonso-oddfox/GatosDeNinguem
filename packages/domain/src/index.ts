@@ -21,3 +21,4 @@ export * from "./legal";
 export * from "./traducao";
 export * from "./redes-sociais";
 export * from "./alerta-partilha";
+export * from "./stock";

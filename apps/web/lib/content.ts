@@ -124,6 +124,17 @@ export async function listPartners(): Promise<Partner[]> {
   return API_URL ? (await api<Partner[]>("/partners"))! : seedPartners.filter((p) => p.active);
 }
 
+/** "O que nos falta agora": articles of the gatil's stock that are running low and may be donated. */
+export type StockNeedView = { id: string; name: string; categoryLabel: string; level: "acabou" | "pouco"; notes?: string };
+export async function getStockNeeds(): Promise<StockNeedView[]> {
+  if (!API_URL) return [
+    { id: "demo-1", name: "Areia aglomerante", categoryLabel: "Areia", level: "pouco" },
+    { id: "demo-2", name: "Comida húmida para gatinhos", categoryLabel: "Comida", level: "acabou" },
+  ];
+  // The rest of the page stands without it.
+  return (await api<StockNeedView[]>("/stock/precisamos").catch(() => undefined)) ?? [];
+}
+
 export async function getImpact(): Promise<Impact> {
   return API_URL ? (await api<Impact>("/impact"))! : seedImpact;
 }

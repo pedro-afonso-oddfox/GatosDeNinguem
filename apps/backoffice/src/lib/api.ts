@@ -5,6 +5,7 @@ import { noFeatures, type FeatureFlags } from "@gn/domain";
 import { cuidadosHttp, type CuidadosApi } from "./cuidadosApi";
 import { equipaHttp, type EquipaApi } from "./equipaApi";
 import { lojaHttp, type LojaApi } from "./lojaApi";
+import { stockHttp, type StockApi } from "./stockApi";
 import { patinhasHttp, type PatinhasApi } from "./patinhasApi";
 import type { Author, SponsorLetter, SponsorLetterInput } from "@gn/domain";
 import type { SocialRules } from "@gn/domain";
@@ -17,7 +18,7 @@ export type PromotionView = Promotion & { problems: Partial<Record<PromotionChan
 export type PromotionChannelInfo = { channel: PromotionChannel; label: string; ready: boolean; setup?: string };
 
 /** Everything the back office can ask the API. Tests pass a fake implementation. */
-export interface Api extends PatinhasApi, CuidadosApi, LojaApi, AlertasApi, EquipaApi {
+export interface Api extends PatinhasApi, CuidadosApi, LojaApi, AlertasApi, EquipaApi, StockApi {
   /** Optional parts switched on in the API (FEATURES setting). */
   features(): Promise<FeatureFlags>;
   shifts(range: { from: string; to: string }): Promise<Shift[]>;
@@ -143,6 +144,7 @@ export function httpApi(baseUrl: string, token: string): Api {
     ...lojaHttp(call),
     ...alertasHttp(call),
     ...equipaHttp(call),
+    ...stockHttp(call),
   };
 }
 

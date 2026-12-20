@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { stockItemSchema, stockMoveSchema, type StockItem, type StockMove } from "@gn/domain";
 import { careNotificationPrefsSchema, careTaskSchema, type CareNotificationPrefs, type CareTask } from "@gn/domain";
 import { appointmentSchema, careAlertSchema, catCareSchema, doseSchema, medicationSchema, visitNoteSchema, type Appointment, type CareAlert, type CatCare, type Dose, type Medication, type VisitNote } from "@gn/domain";
 import { fosterApplicationSchema, fosterApplicationStatus, fosterPlacementSchema, shiftSchema, sponsorLetterSchema, sponsorshipSchema, type FosterPlacement, type Shift, type SponsorLetter, type Sponsorship, type StoredFosterApplication } from "@gn/domain";
@@ -305,5 +306,24 @@ export class PrismaContentRepository implements ContentRepository {
     const key = `cuidados:${accountId}`;
     await this.db.setting.upsert({ where: { key }, create: { key, value: prefs as object }, update: { value: prefs as object } });
     return prefs;
+  }
+
+  async listStockItems() {
+    const rows = await this.db.stockItem.findMany();
+    return rows.map((r) => stockItemSchema.parse(r.data)).sort((a, b) => a.name.localeCompare(b.name, "pt"));
+  }
+  async getStockItem(id: string) { const r = await this.db.stockItem.findUnique({ where: { id } }); return r ? stockItemSchema.parse(r.data) : undefined; }
+  async saveStockItem(item: StockItem) {
+    await this.db.stockItem.upsert({ where: { id: item.id }, create: { id: item.id, data: item as object }, update: { data: item as object } });
+    return item;
+  }
+  async deleteStockItem(id: string) { await this.db.stockItem.deleteMany({ where: { id } }); }
+  async listStockMoves(opts: { itemId?: string; limit?: number } = {}) {
+    const rows = await this.db.stockMove.findMany({ where: opts.itemId ? { itemId: opts.itemId } : {}, orderBy: { at: "desc" }, take: opts.limit ?? 200 });
+    return rows.map((r) => stockMoveSchema.parse(r.data));
+  }
+  async addStockMove(move: StockMove) {
+    await this.db.stockMove.create({ data: { id: move.id, itemId: move.itemId, at: new Date(move.at), data: move as object } });
+    return move;
   }
 }
