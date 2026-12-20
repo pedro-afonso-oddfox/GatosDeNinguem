@@ -5,7 +5,7 @@ and keep working in the browser too, with the same data.
 
 | App | Address | Who | Icon |
 |---|---|---|---|
-| **Gestão GN** | https://gestao.gatosdeninguem.pt | the team (back office) | white cat on black |
+| **Gestão GN** | https://gatosdeninguem.pt/admin | the team (back office) | white cat on black |
 | **Gatil GN** | https://gatosdeninguem.pt/conta/gatil | volunteers on a shift | black cat on white |
 
 ## Installing

@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
-import { securityHeaders } from "./lib/security-headers";
+import { MANAGEMENT_PATH, managementHeaders, securityHeaders } from "./lib/security-headers";
 
 /** STATIC_EXPORT=1 builds the demo for GitHub Pages: plain files, demo content, no server. */
 const staticExport = process.env.STATIC_EXPORT === "1";
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || undefined;
+const production = process.env.NODE_ENV === "production";
+/** The API addresses the management app at /admin talks to (its own address and the public one). */
+const apiUrls = [...new Set([process.env.API_URL, process.env.API_PUBLIC_URL].filter((u): u is string => Boolean(u)))];
 
 const config: NextConfig = {
   ...(staticExport ? { output: "export" as const, trailingSlash: true, basePath } : {}),
@@ -18,13 +21,24 @@ const config: NextConfig = {
   // One layout per language (app/(pt), app/[lang]): addresses that match nothing get app/global-not-found.tsx.
   experimental: { globalNotFound: true },
   images: { unoptimized: true },
+  // The management app (apps/backoffice, built into public/admin by scripts/deploy/render-build.sh) is a single-page
+  // app: any address under /admin that is not one of its files loads its page.
+  rewrites: staticExport ? undefined : async () => [
+    { source: MANAGEMENT_PATH, destination: `${MANAGEMENT_PATH}/index.html` },
+    { source: `${MANAGEMENT_PATH}/:path*`, destination: `${MANAGEMENT_PATH}/index.html` },
+  ],
   // Static hosting cannot send headers; the real deploy does.
   headers: staticExport ? undefined : async () => {
     return [
+      // Every page of the site, except the management app, which has its own stricter rules below.
       {
-        source: "/:path*",
-        headers: securityHeaders({ production: process.env.NODE_ENV === "production" }),
+        source: `/:path((?!${MANAGEMENT_PATH.slice(1)}(?:/|$)).*)`,
+        headers: securityHeaders({ production }),
       },
+      { source: MANAGEMENT_PATH, headers: managementHeaders({ production, apiUrls }) },
+      { source: `${MANAGEMENT_PATH}/:path*`, headers: managementHeaders({ production, apiUrls }) },
+      // Its service worker looks after "/admin" itself too, not only what is under "/admin/".
+      { source: `${MANAGEMENT_PATH}/sw.js`, headers: [{ key: "Service-Worker-Allowed", value: MANAGEMENT_PATH }, { key: "Cache-Control", value: "no-cache" }] },
       // Photos, the strolling cat's pictures and logos rarely change: phones keep them for a week instead of asking
       // again on every visit (and use the copy they have while checking for a new one for a day after that).
       {

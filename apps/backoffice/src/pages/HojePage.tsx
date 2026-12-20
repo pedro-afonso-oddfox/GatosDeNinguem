@@ -85,7 +85,7 @@ export function HojePage({ today = new Date() }: { today?: Date }) {
         </Grid>
         <div><Button href="/pedidos" variant="secondary">Ver todos os pedidos</Button></div>
       </section> : null}
-      <InstallApp appName="Gestão GN" icon="/icon-192.png" intro="Abra a gestão com um toque no ecrã principal, como qualquer app. Não precisa da Play Store nem da App Store, e continua a abrir também no navegador." />
+      <InstallApp appName="Gestão GN" icon={`${import.meta.env.BASE_URL}icon-192.png`} intro="Abra a gestão com um toque no ecrã principal, como qualquer app. Não precisa da Play Store nem da App Store, e continua a abrir também no navegador." />
     </div>
   );
 }

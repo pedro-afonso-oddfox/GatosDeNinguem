@@ -60,7 +60,7 @@ GitHub Pages only serves files, so the API, the back office, saved forms, redire
 
 ## The real site (Render, gatosdeninguem.pt)
 
-`render.yaml` deploys the site (gatosdeninguem.pt), the back office (gestao.gatosdeninguem.pt), the API (api.gatosdeninguem.pt) and Postgres on Render's paid plans, and redeploys on every merge to `main` once the checks pass. It starts with the pages but no example cats or people (`db:seed -- --essencial`). Setup, DNS and email steps: [docs/DEPLOY.md](docs/DEPLOY.md).
+`render.yaml` deploys the site (gatosdeninguem.pt), the back office (gatosdeninguem.pt/admin, built and served with the site), the API (api.gatosdeninguem.pt) and Postgres on Render's paid plans, and redeploys on every merge to `main` once the checks pass. It starts with the pages but no example cats or people (`db:seed -- --essencial`). Setup, DNS and email steps: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Tests (test-first, mobile-first)
 

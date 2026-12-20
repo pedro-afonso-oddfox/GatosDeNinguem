@@ -44,12 +44,15 @@ function forgetToken() {
   try { sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
 }
 
+/** "/admin" when the back office is served on the site's domain (VITE_BASE), otherwise the root. */
+const ROUTER_BASE = import.meta.env.BASE_URL === "/" ? undefined : import.meta.env.BASE_URL.replace(/\/$/, "");
+
 export function App() {
   const [token, setToken] = useState(readToken);
   const api = useMemo(() => (token ? httpApi(API_URL, token) : null), [token]);
   if (!api) return <Login onLogin={(t, remember) => { saveToken(t, remember); setToken(t); }} />;
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={ROUTER_BASE}>
       <Shell api={api} onLogout={() => { forgetToken(); setToken(""); }} />
     </BrowserRouter>
   );

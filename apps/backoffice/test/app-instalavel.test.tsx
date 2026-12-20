@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
+import { manifestForBase } from "../manifest-base";
 
 const pub = (f: string) => resolve(__dirname, "../public", f);
 
@@ -16,6 +17,14 @@ describe("Back office as an installable app", () => {
     const sizes = m.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes} ${i.purpose}`);
     expect(sizes).toEqual(expect.arrayContaining(["192x192 any", "512x512 any", "512x512 maskable"]));
     for (const i of m.icons) expect(() => readFileSync(pub(i.src.slice(1)))).not.toThrow();
+  });
+
+  it("on the site's domain, the installed app opens and stays at /admin", () => {
+    const m = JSON.parse(manifestForBase(readFileSync(pub("manifest.webmanifest"), "utf8"), "/admin/"));
+    expect(m).toMatchObject({ id: "/admin", start_url: "/admin", scope: "/admin" });
+    expect(m.icons[0].src).toBe("/admin/icon-192.png");
+    expect(m.shortcuts.map((s: { url: string }) => s.url)).toEqual(["/admin/cuidados", "/admin/escalas", "/admin/pedidos"]);
+    expect(manifestForBase("{}", "/")).toBe("{}");
   });
 
   /** A tiny API: the team sign-in and empty answers for everything else. */

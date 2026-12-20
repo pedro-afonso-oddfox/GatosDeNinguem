@@ -17,12 +17,12 @@ describe("gatil alerts outside the app", () => {
   });
 
   it("the WhatsApp message reads on its own", () => {
-    const text = alertShareText(alert, where, "https://gestao.gatosdeninguem.pt/cuidados/cat-4");
+    const text = alertShareText(alert, where, "https://gatosdeninguem.pt/admin/cuidados/cat-4");
     expect(text.split("\n")[0]).toBe("*🚨 Urgente: Estrela*");
     expect(text).toContain("Onde está: Contentor Carlota, jaula 1");
     expect(text).toContain("Reportado por: Maria Silva");
     expect(text).toContain("domingo, 20 de dezembro, 09:15");
-    expect(text).toContain("Ver na app: https://gestao.gatosdeninguem.pt/cuidados/cat-4");
+    expect(text).toContain("Ver na app: https://gatosdeninguem.pt/admin/cuidados/cat-4");
   });
 
   it("help requests for medication read as such", () => {

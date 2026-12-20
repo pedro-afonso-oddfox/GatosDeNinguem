@@ -178,7 +178,7 @@ export class CareService {
     const photo = cat?.photos[0]?.url;
     const image = photo ? (photo.startsWith("/") ? `${site}${photo}` : photo) : undefined;
     const { title, body } = alertNotification(alert, care?.location);
-    const url = `${(this.options.managementUrl ?? "https://gestao.gatosdeninguem.pt").replace(/\/$/, "")}/cuidados/${encodeURIComponent(alert.catId)}`;
+    const url = `${(this.options.managementUrl ?? "https://gatosdeninguem.pt/admin").replace(/\/$/, "")}/cuidados/${encodeURIComponent(alert.catId)}`;
     for (const person of withPhones) {
       const results = await Promise.allSettled(person.push!.map((sub) => sendPush(sub, { title, body, url, image })));
       // A phone that no longer accepts them (notifications blocked, app removed) is forgotten.

@@ -14,3 +14,4 @@ storybook-static
 test-results
 test-results/
 uploads/
+apps/web/public/admin/

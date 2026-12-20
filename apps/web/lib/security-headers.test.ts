@@ -1,4 +1,4 @@
-import { securityHeaders } from "./security-headers";
+import { managementHeaders, securityHeaders } from "./security-headers";
 
 const get = (production: boolean, key: string) => securityHeaders({ production }).find((h) => h.key === key)?.value;
 
@@ -21,5 +21,17 @@ describe("securityHeaders", () => {
     expect(get(true, "Strict-Transport-Security")).toMatch(/max-age=63072000/);
     expect(get(false, "Strict-Transport-Security")).toBeUndefined();
     expect(get(false, "Content-Security-Policy")).toContain("unsafe-eval");
+  });
+});
+
+describe("managementHeaders (/admin)", () => {
+  const h = (key: string) => managementHeaders({ production: true, apiUrls: ["https://api.exemplo.pt"] }).find((x) => x.key === key)?.value;
+
+  it("runs no inline scripts, talks only to the site and the API, and is never indexed", () => {
+    const csp = h("Content-Security-Policy")!;
+    expect(csp).toMatch(/script-src 'self'(;|$)/);
+    expect(csp).toContain("connect-src 'self' https://api.exemplo.pt;");
+    expect(h("X-Robots-Tag")).toBe("noindex, nofollow");
+    expect(h("Referrer-Policy")).toBe("no-referrer");
   });
 });
