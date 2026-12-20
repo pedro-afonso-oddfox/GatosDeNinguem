@@ -85,7 +85,8 @@ export function parseWhatsAppChat(file: string): ChatMessage[] {
     current = null;
   };
   for (const raw of file.replace(/\r\n?/g, "\n").split("\n")) {
-    const line = raw.replace(/[\u200e\u200f\u202a-\u202e\ufeff]/g, "");
+    // Invisible direction marks, and the special spaces some phones put between date, time and AM/PM.
+    const line = raw.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "").replace(/[\u00a0\u2007\u202f]/g, " ");
     const m = IPHONE.exec(line) ?? ANDROID.exec(line);
     if (m) {
       flush();
