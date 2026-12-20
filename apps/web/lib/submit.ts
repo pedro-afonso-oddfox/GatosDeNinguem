@@ -38,6 +38,21 @@ export async function requestSponsorship(data: unknown): Promise<SubmitResult & 
 /** The page's language goes with every form, so the automatic confirmation email is written in it. */
 const withLang = (data: unknown) => (data && typeof data === "object" ? { ...data, lang: documentLang() } : data);
 
+/**
+ * Whether the monthly direct debit can be offered (the association's payment account is connected).
+ * Only a clear "yes" shows it; the static demo has no payment account, so no debit.
+ */
+export async function debitAvailable(): Promise<boolean> {
+  if (STATIC_DEMO) return false;
+  try {
+    const res = await fetch("/api/padrinhos/debito");
+    const body = (await res.json().catch(() => ({}))) as { available?: unknown };
+    return res.ok && body.available === true;
+  } catch {
+    return false;
+  }
+}
+
 type Issue = { path: (string | number)[]; message: string };
 type Schema = { safeParse(data: unknown): { success: true } | { success: false; error: { issues: Issue[] } } };
 

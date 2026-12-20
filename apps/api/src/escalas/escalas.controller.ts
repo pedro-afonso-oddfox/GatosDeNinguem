@@ -236,7 +236,7 @@ export class EscalasController {
       ["Nome", input.name],
       ["Gato", cat.name],
       ["Valor por mês", `${input.monthlyAmount} €`],
-      ["Pagamento", input.payment === "debito" ? "Débito direto" : "Outra forma (combinar com a pessoa)"],
+      ["Pagamento", input.payment === "debito" ? "Débito direto" : input.payment === "transferencia" ? "Transferência mensal (o site mostrou o IBAN e como a criar)" : "Prefere que a associação o contacte para combinar"],
       ["Email", input.email],
       ["Telefone", input.phone],
       ["Quer notícias por email", input.newsByEmail],

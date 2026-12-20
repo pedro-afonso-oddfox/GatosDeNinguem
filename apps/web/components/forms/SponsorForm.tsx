@@ -1,10 +1,11 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { MIN_SPONSOR_AMOUNT } from "@gn/domain";
 import { Button, Checkbox, ChoiceList, Notice, NextStep, TextArea, TextField } from "@gn/ui";
-import { requestSponsorship } from "@/lib/submit";
+import { debitAvailable, requestSponsorship } from "@/lib/submit";
 import { useI18n } from "@/lib/i18n/client";
 import { PrivacyHint } from "@/components/forms/PrivacyHint";
+import { StandingOrderSteps } from "@/components/client/StandingOrderSteps";
 
 const amounts = ["5", "10", "20"] as const;
 
@@ -13,7 +14,22 @@ export function SponsorForm({ catSlug, catName, pronoun }: { catSlug: string; ca
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "", website_url: "" });
   const [amount, setAmount] = useState<string>("10");
   const [other, setOther] = useState("");
-  const [payment, setPayment] = useState<"debito" | "combinar">("debito");
+  const [payment, setPayment] = useState<"debito" | "transferencia" | "combinar">("transferencia");
+  // The automatic debit is set aside for now (Pedro, 2026-12-20): it is only offered once the association's payment account
+  // is connected. Until then godparents get the association's IBAN and how to set up a monthly transfer in their bank.
+  const [debitOn, setDebitOn] = useState(false);
+  /** Chose the debit, but the IBAN page could not be opened: the request is saved and the team gets in touch. */
+  const [debitFailed, setDebitFailed] = useState(false);
+  const [chosenAmount, setChosenAmount] = useState("");
+  useEffect(() => {
+    let live = true;
+    void debitAvailable().then((on) => {
+      if (!live) return;
+      setDebitOn(on);
+      setPayment((p) => (on && p === "transferencia" ? "debito" : !on && p === "debito" ? "transferencia" : p));
+    });
+    return () => { live = false; };
+  }, []);
   const [newsByEmail, setNewsByEmail] = useState(false);
   const [consent, setConsent] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -25,13 +41,17 @@ export function SponsorForm({ catSlug, catName, pronoun }: { catSlug: string; ca
     e.preventDefault();
     setState("sending");
     const monthlyAmount = amount === "outro" ? other.replace(",", ".") : amount;
+    setChosenAmount(monthlyAmount);
     const result = await requestSponsorship({ ...form, catSlug, monthlyAmount, payment, newsByEmail, consent: consent || undefined, message: form.message || undefined });
     if (result.ok && result.checkoutUrl) {
       setState("a-abrir-banco");
       window.location.assign(result.checkoutUrl);
       return;
     }
-    if (result.ok) return setState("done");
+    if (result.ok) {
+      setDebitFailed(payment === "debito");
+      return setState("done");
+    }
     setErrors(result.fieldErrors);
     setSummary(result.message);
     setState("idle");
@@ -50,13 +70,23 @@ export function SponsorForm({ catSlug, catName, pronoun }: { catSlug: string; ca
           </>
         }
       >
-        {payment === "debito" ? (
+        {debitFailed ? (
           <p>{t({
-            pt: <>Recebemos o seu pedido. Na próxima vez que entrar em <a href="/conta/afilhados">A minha conta</a> com este email, pode ativar o débito mensal e acompanhar {pronoun} {catName}. Se o débito ainda não estiver disponível, entramos em contacto nos próximos dias.</>,
-            en: <>We have received your request. Next time you sign in to <a href="/conta/afilhados" hrefLang="pt-PT">your account</a> (in Portuguese) with this email, you can set up the monthly debit and follow {catName}. If the debit isn’t available yet, we’ll get in touch in the next few days.</>,
-            es: <>Hemos recibido su solicitud. La próxima vez que entre en <a href="/conta/afilhados" hrefLang="pt-PT">su cuenta</a> (en portugués) con este correo, podrá activar la domiciliación mensual y seguir a {catName}. Si la domiciliación aún no está disponible, le contactaremos en los próximos días.</>,
-            fr: <>Nous avons bien reçu votre demande. La prochaine fois que vous vous connecterez à <a href="/conta/afilhados" hrefLang="pt-PT">votre compte</a> (en portugais) avec cet e-mail, vous pourrez activer le prélèvement mensuel et suivre {catName}. Si le prélèvement n’est pas encore disponible, nous vous contacterons dans les prochains jours.</>,
+            pt: <>Recebemos o seu pedido, mas não conseguimos abrir agora a página segura para indicar o IBAN. Entramos em contacto nos próximos dias para ativar o débito. Depois pode acompanhar {pronoun} {catName} em <a href="/conta/afilhados">A minha conta</a>, com este email.</>,
+            en: <>We have received your request, but we couldn’t open the secure page for your IBAN just now. We’ll get in touch in the next few days to set up the debit. After that you can follow {catName} in <a href="/conta/afilhados" hrefLang="pt-PT">your account</a> (in Portuguese), with this email.</>,
+            es: <>Hemos recibido su solicitud, pero ahora no hemos podido abrir la página segura para indicar el IBAN. Le contactaremos en los próximos días para activar la domiciliación. Después podrá seguir a {catName} en <a href="/conta/afilhados" hrefLang="pt-PT">su cuenta</a> (en portugués), con este correo.</>,
+            fr: <>Nous avons bien reçu votre demande, mais nous n’avons pas pu ouvrir la page sécurisée pour votre IBAN. Nous vous contacterons dans les prochains jours pour mettre en place le prélèvement. Ensuite, vous pourrez suivre {catName} dans <a href="/conta/afilhados" hrefLang="pt-PT">votre compte</a> (en portugais), avec cet e-mail.</>,
           })}</p>
+        ) : payment === "transferencia" ? (
+          <>
+            <p>{t({
+              pt: <>Recebemos o seu pedido. Falta só um passo: criar no seu banco uma transferência mensal para a associação. Depois pode acompanhar {pronoun} {catName} em <a href="/conta/afilhados">A minha conta</a>, com este email.</>,
+              en: <>We have received your request. Just one step left: set up a monthly transfer to the association in your bank. After that you can follow {catName} in <a href="/conta/afilhados" hrefLang="pt-PT">your account</a> (in Portuguese), with this email.</>,
+              es: <>Hemos recibido su solicitud. Solo falta un paso: crear en su banco una transferencia mensual a la asociación. Después podrá seguir a {catName} en <a href="/conta/afilhados" hrefLang="pt-PT">su cuenta</a> (en portugués), con este correo.</>,
+              fr: <>Nous avons bien reçu votre demande. Il ne reste qu’une étape : créer dans votre banque un virement mensuel vers l’association. Ensuite, vous pourrez suivre {catName} dans <a href="/conta/afilhados" hrefLang="pt-PT">votre compte</a> (en portugais), avec cet e-mail.</>,
+            })}</p>
+            <StandingOrderSteps amount={chosenAmount} reference={`Padrinho ${catName}`} />
+          </>
         ) : (
           <p>{t({
             pt: <>Recebemos o seu pedido. Entramos em contacto nos próximos dias para combinar a contribuição. Depois disso pode acompanhar {pronoun} {catName} em <a href="/conta/afilhados">A minha conta</a>, com este email.</>,
@@ -88,8 +118,9 @@ export function SponsorForm({ catSlug, catName, pronoun }: { catSlug: string; ca
         value={payment}
         onChange={(v) => setPayment(v as typeof payment)}
         options={[
-          { value: "debito", label: t({ pt: "Débito direto todos os meses", en: "Monthly direct debit", es: "Domiciliación todos los meses", fr: "Prélèvement tous les mois" }), hint: t({ pt: "Indica o IBAN numa página segura a seguir. Cancela quando quiser, na sua conta.", en: "You enter your IBAN on a secure page next. Cancel whenever you like, in your account.", es: "Indica el IBAN en una página segura a continuación. Cancela cuando quiera, en su cuenta.", fr: "Vous indiquez votre IBAN sur une page sécurisée ensuite. Annulez quand vous voulez, dans votre compte." }) },
-          { value: "combinar", label: t({ pt: "Prefiro combinar convosco", en: "I’d rather arrange it with you", es: "Prefiero acordarlo con ustedes", fr: "Je préfère m’arranger avec vous" }), hint: t({ pt: "Transferência ou MB WAY. Entramos em contacto.", en: "Bank transfer or MB WAY. We’ll get in touch.", es: "Transferencia o MB WAY. Le contactaremos.", fr: "Virement ou MB WAY. Nous vous contacterons." }) },
+          ...(debitOn ? [{ value: "debito", label: t({ pt: "Débito direto todos os meses", en: "Monthly direct debit", es: "Domiciliación todos los meses", fr: "Prélèvement tous les mois" }), hint: t({ pt: "Indica o IBAN numa página segura a seguir. Cancela quando quiser, na sua conta.", en: "You enter your IBAN on a secure page next. Cancel whenever you like, in your account.", es: "Indica el IBAN en una página segura a continuación. Cancela cuando quiera, en su cuenta.", fr: "Vous indiquez votre IBAN sur une page sécurisée ensuite. Annulez quand vous voulez, dans votre compte." }) }] : []),
+          { value: "transferencia", label: t({ pt: "Transferência mensal pelo meu banco", en: "Monthly transfer from my bank", es: "Transferencia mensual desde mi banco", fr: "Virement mensuel depuis ma banque" }), hint: t({ pt: "A seguir mostramos o IBAN da associação e como criar a transferência, passo a passo.", en: "Next we show you the association’s IBAN and how to set up the transfer, step by step.", es: "A continuación le mostramos el IBAN de la asociación y cómo crear la transferencia, paso a paso.", fr: "Ensuite nous vous montrons l’IBAN de l’association et comment créer le virement, étape par étape." }) },
+          { value: "combinar", label: t({ pt: "Prefiro que me contactem", en: "I’d like you to contact me", es: "Prefiero que me contacten", fr: "Je préfère que vous me contactiez" }), hint: t({ pt: "Para tirar dúvidas ou combinar outra forma. Ligamos ou escrevemos nos próximos dias.", en: "To ask questions or arrange another way. We’ll call or write in the next few days.", es: "Para resolver dudas o acordar otra forma. Le llamamos o escribimos en los próximos días.", fr: "Pour poser vos questions ou convenir d’une autre façon. Nous vous appelons ou écrivons dans les prochains jours." }) },
         ]}
       />
       <TextField id="nome" label={t({ pt: "O seu nome", en: "Your name", es: "Su nombre", fr: "Votre nom" })} autoComplete="name" value={form.name} onChange={set("name")} error={errors.name} required />
@@ -109,7 +140,7 @@ export function SponsorForm({ catSlug, catName, pronoun }: { catSlug: string; ca
         onChange={setConsent}
       />
       {errors.consent ? <p className="gn-field__error">{errors.consent}</p> : null}
-      <Button type="submit" disabled={state === "sending"} block>{state === "sending" ? t({ pt: "A enviar…", en: "Sending…", es: "Enviando…", fr: "Envoi…" }) : payment === "debito" ? t({ pt: "Continuar para o débito", en: "Continue to the direct debit", es: "Continuar a la domiciliación", fr: "Continuer vers le prélèvement" }) : t({ pt: "Enviar pedido", en: "Send request", es: "Enviar solicitud", fr: "Envoyer la demande" })}</Button>
+      <Button type="submit" disabled={state === "sending"} block>{state === "sending" ? t({ pt: "A enviar…", en: "Sending…", es: "Enviando…", fr: "Envoi…" }) : payment === "debito" ? t({ pt: "Continuar para o débito", en: "Continue to the direct debit", es: "Continuar a la domiciliación", fr: "Continuer vers le prélèvement" }) : payment === "combinar" ? t({ pt: "Enviar pedido", en: "Send request", es: "Enviar solicitud", fr: "Envoyer la demande" }) : t({ pt: "Enviar e ver o IBAN", en: "Send and see the IBAN", es: "Enviar y ver el IBAN", fr: "Envoyer et voir l’IBAN" })}</Button>
     </form>
   );
 }

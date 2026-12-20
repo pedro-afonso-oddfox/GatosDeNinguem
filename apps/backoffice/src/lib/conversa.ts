@@ -30,26 +30,34 @@ const TOO_BIG = "Não foi possível abrir este ficheiro .zip. Exporte a conversa
  */
 async function zipEntries(file: Blob): Promise<Entry[]> {
   const tailSize = Math.min(file.size, 65_557);
-  const tail = await readBytes(file.slice(file.size - tailSize));
+  const tailStart = file.size - tailSize;
+  const tail = await readBytes(file.slice(tailStart));
   let eocd = -1;
   for (let i = tail.length - 22; i >= 0; i--) if (u32(tail, i) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) throw new Error(TOO_BIG);
-  let count = u16(tail, eocd + 10);
   let dirSize = u32(tail, eocd + 12);
   let dirOffset = u32(tail, eocd + 16);
-  // ZIP64 (very big exports): the real numbers are in the ZIP64 record.
-  if (dirOffset === 0xffffffff || dirSize === 0xffffffff || count === 0xffff) {
-    const loc = eocd - 20;
-    if (loc < 0 || u32(tail, loc) !== 0x07064b50) throw new Error(TOO_BIG);
-    const rec = await readBytes(file.slice(u64(tail, loc + 8), u64(tail, loc + 8) + 56));
-    if (u32(rec, 0) !== 0x06064b50) throw new Error(TOO_BIG);
-    count = u64(rec, 32); dirSize = u64(rec, 40); dirOffset = u64(rec, 48);
+  let dirEnd = tailStart + eocd;
+  // ZIP64 (very big exports): the real numbers are in the ZIP64 record, when there is one.
+  const loc = eocd - 20;
+  if (loc >= 0 && u32(tail, loc) === 0x07064b50) {
+    const at = u64(tail, loc + 8);
+    const rec = await readBytes(file.slice(at, at + 56));
+    if (u32(rec, 0) === 0x06064b50) { dirSize = u64(rec, 40); dirOffset = u64(rec, 48); dirEnd = at; }
   }
-  const dir = await readBytes(file.slice(dirOffset, dirOffset + dirSize));
+  // Some phones write the number of files, the index's size and its position cut to what fits in the old zip
+  // format (the iPhone's WhatsApp does, with thousands of photos). The index always ends where the end record
+  // starts, so its real start is found from there, and the count is not trusted at all.
+  const isDir = async (at: number) => at >= 0 && at < dirEnd && u32(await readBytes(file.slice(at, at + 4)), 0) === 0x02014b50;
+  const candidates = [dirOffset, dirEnd - dirSize];
+  for (let k = 1; k <= 4; k++) candidates.push(dirOffset + k * 0x100000000, dirEnd - dirSize - k * 0x100000000);
+  let dirStart = -1;
+  for (const c of candidates) if (await isDir(c)) { dirStart = c; break; }
+  if (dirStart < 0) throw new Error(TOO_BIG);
+  const dir = await readBytes(file.slice(dirStart, dirEnd));
   const out: Entry[] = [];
   const decoder = new TextDecoder("utf-8");
-  for (let p = 0, n = 0; n < count && p + 46 <= dir.length; n++) {
-    if (u32(dir, p) !== 0x02014b50) throw new Error(TOO_BIG);
+  for (let p = 0; p + 46 <= dir.length && u32(dir, p) === 0x02014b50;) {
     const method = u16(dir, p + 10);
     let size = u32(dir, p + 20);
     const nameLen = u16(dir, p + 28), extraLen = u16(dir, p + 30), commentLen = u16(dir, p + 32);
@@ -101,9 +109,14 @@ async function scanForChat(file: Blob, limit = 2000): Promise<Entry | undefined>
 
 /** One file's bytes, as a slice of the zip (no copy) when it is stored, or inflated when compressed. */
 async function entryBlob(file: Blob, e: Entry, type: string): Promise<Blob> {
-  const head = await readBytes(file.slice(e.offset, e.offset + 30));
+  // A file past the first 4 GB may have its position cut to 32 bits, like the index's.
+  let at = e.offset, head = await readBytes(file.slice(at, at + 30));
+  for (let k = 1; u32(head, 0) !== 0x04034b50 && k <= 4 && e.offset + k * 0x100000000 < file.size; k++) {
+    at = e.offset + k * 0x100000000;
+    head = await readBytes(file.slice(at, at + 30));
+  }
   if (u32(head, 0) !== 0x04034b50) throw new Error(TOO_BIG);
-  const start = e.offset + 30 + u16(head, 26) + u16(head, 28);
+  const start = at + 30 + u16(head, 26) + u16(head, 28);
   const raw = file.slice(start, start + e.size);
   if (e.method === 0) return raw.slice(0, raw.size, type);
   if (e.method === 8) return new Blob([inflateSync(await readBytes(raw))], { type });
@@ -111,7 +124,10 @@ async function entryBlob(file: Blob, e: Entry, type: string): Promise<Blob> {
 }
 
 /** Reads the .txt, or the .zip with the .txt and photos inside (iPhone always sends a .zip). Videos and audio are skipped. */
-export async function readChatFile(file: Blob): Promise<ChatFile> {
+export async function readChatFile(file: Blob, options: {
+  /** Which photos are worth opening, once the conversation is read (e.g. only those of new messages). Default: all, up to 300. */
+  photosWanted?: (text: string) => Set<string> | undefined;
+} = {}): Promise<ChatFile> {
   const start = await readBytes(file.slice(0, 4));
   if (!isZip(start)) return { text: new TextDecoder("utf-8").decode(await readBytes(file)), photos: new Map() };
   let entries: Entry[] = [];
@@ -149,9 +165,12 @@ export async function readChatFile(file: Blob): Promise<ChatFile> {
     throw new Error(`Este .zip não tem a conversa (.txt).${seen} Use «Exportar conversa» no WhatsApp, de preferência «Sem multimédia».`);
   }
   const photos = new Map<string, File>();
+  const wanted = options.photosWanted?.(text);
   for (const e of files) {
     if (!PHOTO.test(e.name)) continue;
     const base = e.name.split("/").pop()!;
+    // A big group has thousands of photos: only the ones the new messages need are opened.
+    if (wanted ? !wanted.has(base) : photos.size >= 300) continue;
     // Photos stay inside the zip until they are shown or sent; a compressed one is opened only if small.
     if (e.method !== 0 && e.size > 15_000_000) continue;
     try {

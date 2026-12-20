@@ -20,6 +20,12 @@ export class PadrinhosController {
     return this.sponsors.webhook(req.rawBody?.toString("utf8") ?? "", req.headers);
   }
 
+  /** Public: whether the monthly debit is switched on, so the site only offers it when the IBAN page can really open. */
+  @Get("padrinhos/debito")
+  debitAvailability() {
+    return { available: this.sponsors.debitReady };
+  }
+
   // ----- the godparent's own area on the site -----
 
   @Get("conta/eu/apadrinhamentos")

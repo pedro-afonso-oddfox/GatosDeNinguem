@@ -4,6 +4,7 @@ import { debitStatusLabel, debitStatusTone, sponsorEmailUpdatesLabel, sponsorEma
 import { Badge, Button, ChoiceList, Notice, photoFocus, photoSizes } from "@gn/ui";
 import { padrinhosClient, type Afilhados as AfilhadosData } from "@/lib/padrinhos";
 import { SignIn } from "./SignIn";
+import { StandingOrderSteps } from "@/components/client/StandingOrderSteps";
 
 const day = new Intl.DateTimeFormat("pt-PT", { day: "numeric", month: "long", timeZone: "Europe/Lisbon" });
 const dayYear = new Intl.DateTimeFormat("pt-PT", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Lisbon" });
@@ -194,12 +195,24 @@ function Payment({ s, debitAvailable, busy, onStart }: { s: SponsorView; debitAv
   if (s.state === "a-aguardar" && s.payment === "combinar") {
     return <Notice tone="info" title="Pedido recebido">A equipa vai contactá-lo para combinar a contribuição. {button ? <>Se preferir, pode já ativar o débito mensal. {button}</> : null}</Notice>;
   }
-  if (!debitAvailable) return s.state === "a-aguardar" ? <Notice tone="info" title="Pedido recebido">A equipa vai contactá-lo para combinar a contribuição.</Notice> : null;
-  // Already giving another way (transfer, MB WAY): only offer the debit, quietly.
+  if (s.state === "a-aguardar" && (s.payment === "transferencia" || !debitAvailable)) {
+    return (
+      <Notice tone="info" title="Pedido recebido">
+        <p>Falta criar no seu banco a transferência mensal para a associação. Quando a recebermos, o apadrinhamento fica ativo.</p>
+        <details>
+          <summary>Ver o IBAN e como criar a transferência</summary>
+          <StandingOrderSteps amount={String(s.monthlyAmount)} reference={`Padrinho ${s.cat.name}`} />
+        </details>
+        {button ? <p>Se preferir, pode ativar o débito mensal. {button}</p> : null}
+      </Notice>
+    );
+  }
+  if (!debitAvailable) return null;
+  // Already giving another way (transfer): only offer the debit, quietly.
   if (s.state === "ativo" && !debit) {
     return (
       <div className="afilhado__pagamento">
-        <span className="small">Contribui por transferência ou MB WAY. Prefere que saia sozinho todos os meses?</span>
+        <span className="small">Contribui por transferência. Prefere que saia sozinho todos os meses?</span>
         <Button variant="secondary" onClick={onStart} disabled={busy}>{busy ? "A abrir…" : "Passar a débito direto"}</Button>
       </div>
     );
