@@ -11,6 +11,8 @@ import { API_OPTIONS, type ApiOptions } from "./common/options";
 import { EquipaController } from "./equipa/equipa.controller";
 import { StockController } from "./stock/stock.controller";
 import { WhatsAppController } from "./whatsapp/whatsapp.controller";
+import { InstagramController } from "./instagram/instagram.controller";
+import { InstagramService } from "./instagram/instagram.service";
 import { AdoptionsController } from "./content/adoptions.controller";
 import { CatsController } from "./content/cats.controller";
 import { ContactController } from "./content/contact.controller";
@@ -56,7 +58,7 @@ class AppModule {
     const sponsors = new SponsorService(options);
     return {
       module: AppModule,
-      controllers: [HealthController, FeaturesController, AdoptionsController, ContactController, CatsController, EngagementController, PagesController, PostsController, PartnersController, EscalasController, SeoController, UploadsController, ContaController, PatinhasController, CuidadosController, VoluntarioCuidadosController, PromocoesController, NewsletterSairController, LojaController, PadrinhosController, AlertasController, AlertasGestaoController, TraducoesController, EquipaController, StockController, WhatsAppController],
+      controllers: [HealthController, FeaturesController, AdoptionsController, ContactController, CatsController, EngagementController, PagesController, PostsController, PartnersController, EscalasController, SeoController, UploadsController, ContaController, PatinhasController, CuidadosController, VoluntarioCuidadosController, PromocoesController, NewsletterSairController, LojaController, PadrinhosController, AlertasController, AlertasGestaoController, TraducoesController, EquipaController, StockController, WhatsAppController, InstagramController],
       providers: [
         { provide: API_OPTIONS, useValue: options },
         { provide: PatinhasService, useValue: new PatinhasService(options, accounts) },
@@ -65,6 +67,7 @@ class AppModule {
         { provide: CareService, useValue: new CareService(options, accounts, (alert) => sponsors.onCareAlert(alert)) },
         { provide: PromotionService, useValue: new PromotionService(options) },
         { provide: CatAlertService, useValue: new CatAlertService(options) },
+        { provide: InstagramService, useValue: new InstagramService(options) },
         AdminGuard,
       ],
     };

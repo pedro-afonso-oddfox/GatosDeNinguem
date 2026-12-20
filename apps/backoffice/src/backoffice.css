@@ -240,3 +240,8 @@ body.bo-menu-open { overflow: hidden; }
 .wa-qtd { max-width: 10rem; font-size: 1.25rem; }
 .wa-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 @media (min-width: 40rem) { .wa-campos { grid-template-columns: 1fr 1fr; align-items: end; } }
+
+/* Gatos › Do Instagram */
+.instagram__caption { white-space: pre-line; overflow-wrap: anywhere; }
+.instagram__item .instagram__caption { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.instagram__actions { display: grid; gap: 0.5rem; }

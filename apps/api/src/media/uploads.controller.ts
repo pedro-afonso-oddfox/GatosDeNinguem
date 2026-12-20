@@ -11,11 +11,11 @@ import { isPhotoWidth, readSized } from "./photo-sizes";
 
 /** Photos arrive already resized by the back office, so a few megabytes is plenty. */
 export const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
-const types = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
+export const photoTypes = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
 const contentTypes: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
 const uploadSchema = z.object({
-  type: z.enum(Object.keys(types) as [keyof typeof types, ...(keyof typeof types)[]], { message: "Use uma fotografia JPG, PNG ou WebP." }),
+  type: z.enum(Object.keys(photoTypes) as [keyof typeof photoTypes, ...(keyof typeof photoTypes)[]], { message: "Use uma fotografia JPG, PNG ou WebP." }),
   /** The file contents, base64-encoded (no data: prefix). */
   data: z.string().min(1),
 });
@@ -56,11 +56,15 @@ export function photoStoreFor(options: ApiOptions): PhotoStore {
 /** Checks and stores one photo; returns its public address. */
 export async function storeUpload(store: PhotoStore, body: unknown, base: string) {
   const { type, data } = parseBody(uploadSchema, body);
-  const bytes = Buffer.from(data, "base64");
+  return storePhotoBytes(store, type, Buffer.from(data, "base64"), base);
+}
+
+/** Checks and stores a photo's bytes (an upload, or a photo copied from Instagram); returns its public address. */
+export async function storePhotoBytes(store: PhotoStore, type: keyof typeof photoTypes, bytes: Buffer, base: string) {
   if (bytes.length === 0) throw new BadRequestException("A fotografia está vazia.");
   if (bytes.length > MAX_UPLOAD_BYTES) throw new BadRequestException("A fotografia é demasiado grande (máximo 6 MB).");
   if (!looksLike(type, bytes)) throw new BadRequestException("O ficheiro não parece ser uma fotografia.");
-  const name = `${randomUUID()}.${types[type]}`;
+  const name = `${randomUUID()}.${photoTypes[type]}`;
   await store.save(name, type, bytes);
   return { url: `${base}/uploads/${name}` };
 }
@@ -71,7 +75,7 @@ export const uploadedPhotoPattern = /\/uploads\/[0-9a-f-]{36}\.(jpg|png|webp)$/;
 const isWebp = (b: Buffer) => b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP";
 
 /** Checks the first bytes, so a renamed text file is not stored as a photo. */
-function looksLike(type: keyof typeof types, b: Buffer) {
+function looksLike(type: keyof typeof photoTypes, b: Buffer) {
   if (type === "image/jpeg") return b[0] === 0xff && b[1] === 0xd8;
   if (type === "image/png") return b.subarray(0, 4).toString("hex") === "89504e47";
   return b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP";

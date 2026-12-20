@@ -195,6 +195,46 @@ describe("Gatos", () => {
   });
 });
 
+describe("Gatos do Instagram", () => {
+  it("turns a post into a draft, fills the form from its text and saves it once checked", async () => {
+    const user = userEvent.setup();
+    const { api, container } = renderAt("/gatos");
+    await user.click(await screen.findByRole("button", { name: "Procurar publicações novas" }));
+    expect(await screen.findByText("Chegaram 2 publicações novas")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Do Instagram (1 por rever)" })).toBeInTheDocument();
+    expect(screen.getByText(/Outras publicações que não parecem gatos/)).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Rever e criar gato Pipoca" }));
+    expect(screen.getByRole("heading", { name: "Novo gato do Instagram" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome")).toHaveValue("Pipoca");
+    expect(screen.getByLabelText("Idade (anos)")).toHaveValue(2);
+    expect(screen.getByLabelText("Vacinado")).toBeChecked();
+    expect(screen.getByLabelText("Esterilizado")).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Procura família" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Fêmea" })).toBeChecked();
+    expect(screen.getByLabelText("Descrição da fotografia 1")).toHaveValue("Pipoca, foto 1");
+
+    await user.click(screen.getByRole("button", { name: "Guardar gato" }));
+    await screen.findByRole("button", { name: "Adicionar gato" });
+    const pipoca = (await api.cats()).find((c) => c.name === "Pipoca")!;
+    expect(pipoca).toMatchObject({ slug: "pipoca", status: "para-adocao", vaccinated: true, photos: [{ url: "/demo/ig-1.jpg", alt: "Pipoca, foto 1" }] });
+    expect(api.closeInstagramDraft).toHaveBeenCalledWith("ig-1");
+    expect(await screen.findByText("Não há gatos do Instagram por rever.")).toBeInTheDocument();
+  });
+
+  it("puts aside a post that is not a cat", async () => {
+    const user = userEvent.setup();
+    const { api } = renderAt("/gatos");
+    await user.click(await screen.findByRole("button", { name: "Procurar publicações novas" }));
+    await screen.findByText("Chegaram 2 publicações novas");
+    await user.click(screen.getByText(/Outras publicações que não parecem gatos/));
+    await user.click(screen.getByRole("button", { name: "Pôr de lado todas estas" }));
+    await waitFor(() => expect(screen.queryByText(/Outras publicações que não parecem gatos/)).not.toBeInTheDocument());
+    expect(api.closeOtherInstagramPosts).toHaveBeenCalled();
+  });
+});
+
 describe("Fotos do gatil", () => {
   it("hides a photo, changes the speed and saves the carousel", async () => {
     const user = userEvent.setup();

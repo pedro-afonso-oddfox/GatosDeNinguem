@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import {
   channelProblem, checkIn, defaultSocialRules, draftPromotion, editPromotion, expandWeeklyRule, promotionChannelLabel, promotionChannels, type Promotion, seedCats, seedFosterApplications, seedFosterPlacements, seedImpact, seedPages, seedPosts, seedRedirects, seedSeoSettings, seedShifts, seedSponsorLetters, seedSponsorships, signUp,
-  type Shift, type SponsorLetter, mergeChatLedger, type ChatLedger,
+  type Shift, type SponsorLetter, mergeChatLedger, type ChatLedger, addDrafts, closeDraft, draftsFromPosts, type InstagramInbox,
 } from "@gn/domain";
 import {
   allFeatures, award, balance, defaultPointsRules, earnedTotal, levelFor, seedAccounts, seedBadges, seedChallenges, seedEntries, seedPartners, seedRedemptions,
@@ -35,6 +35,11 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
   let n = 0;
   const id = () => `novo-${++n}`;
   let chatLedger: ChatLedger = { keys: [] };
+  let instagram: InstagramInbox = { drafts: [], done: [] };
+  const instagramPosts = [
+    { id: "ig-1", permalink: "https://www.instagram.com/p/ig-1/", postedAt: "2026-10-30T18:00:00.000Z", caption: "Olá, sou a Pipoca! 🐾\nTenho 2 anos e procuro uma família para sempre. Sou muito meiga e já estou vacinada.\n#adocao", photos: [{ url: "/demo/ig-1.jpg", alt: "Fotografia 1 da publicação no Instagram" }] },
+    { id: "ig-2", permalink: "https://www.instagram.com/p/ig-2/", postedAt: "2026-10-25T12:00:00.000Z", caption: "Obrigado a todos os que passaram pela feira!", photos: [{ url: "/demo/ig-2.jpg", alt: "Fotografia 1 da publicação no Instagram" }] },
+  ];
   const anyCat = { ages: [], sexes: [], withKids: false, withCats: false, withDogs: false };
   let alertSubscribers: AlertSubscriberView[] = [
     { id: "av-1", channel: "email", email: "marta@exemplo.pt", filters: anyCat, preferences: "Todos os gatos", status: "ativo", createdAt: "2026-10-20T10:00:00.000Z", confirmedAt: "2026-10-20T10:05:00.000Z", alertsSent: 1, lastAlertAt: "2026-10-22T18:00:00.000Z" },
@@ -63,6 +68,14 @@ export function fakeApi(now = new Date("2026-11-01T09:00:00.000Z"), features: Fe
     ...fakeStock(now),
     chatLedger: vi.fn(async () => structuredClone(chatLedger)),
     markChat: vi.fn(async (u) => { chatLedger = mergeChatLedger(chatLedger, u, now, session.name); return structuredClone(chatLedger); }),
+    instagram: async () => ({ configured: true, ...structuredClone(instagram) }),
+    checkInstagram: vi.fn(async () => {
+      const drafts = draftsFromPosts(instagramPosts, instagram, cats);
+      instagram = addDrafts(instagram, drafts, now);
+      return { added: drafts.length, inbox: structuredClone(instagram) };
+    }),
+    closeInstagramDraft: vi.fn(async (did: string) => { instagram = closeDraft(instagram, did); return structuredClone(instagram); }),
+    closeOtherInstagramPosts: vi.fn(async () => { instagram = instagram.drafts.filter((d) => !d.looksLikeCat).reduce((acc, d) => closeDraft(acc, d.id), instagram); return structuredClone(instagram); }),
     teamMe: async () => session,
     phoneAlerts: async () => ({ on: true, publicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U", devices: 0 }),
     addAlertPhone: vi.fn(async () => ({ devices: 1 })),

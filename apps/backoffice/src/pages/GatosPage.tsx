@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ageLabel, formatDate, formatMonthYear, statusLabel, type CatStatus } from "@gn/domain";
+import { ageLabel, formatDate, formatMonthYear, statusLabel, type CatStatus, type InstagramDraft } from "@gn/domain";
 import { Badge, Button, Checkbox, ChoiceList, Notice, TextArea, TextField } from "@gn/ui";
+import { InstagramDrafts } from "../components/InstagramDrafts";
 import { PhotoManager } from "../components/PhotoManager";
 import { CAT_PREVIEWS } from "../lib/previews";
 import { TranslationsPanel, type Translations } from "../components/TranslationsPanel";
@@ -19,13 +20,20 @@ const triOptions = [{ value: "sim", label: "Sim" }, { value: "nao", label: "Não
 export function GatosPage() {
   const api = useApi();
   const cats = useQuery({ queryKey: ["cats"], queryFn: () => api.cats() });
-  const [editing, setEditing] = useState<Cat | "novo">();
+  const [editing, setEditing] = useState<Cat | "novo" | { draft: InstagramDraft }>();
 
-  if (editing) return <CatForm cat={editing === "novo" ? undefined : editing} onClose={() => setEditing(undefined)} />;
+  if (editing) {
+    const close = () => setEditing(undefined);
+    if (editing === "novo") return <CatForm onClose={close} />;
+    if ("draft" in editing) return <CatForm draft={editing.draft} onClose={close} />;
+    return <CatForm cat={editing} onClose={close} />;
+  }
   return (
     <div className="gn-stack gn-stack--m">
       <h1>Gatos</h1>
       <div><Button onClick={() => setEditing("novo")}>Adicionar gato</Button></div>
+      <InstagramDrafts onReview={(draft) => setEditing({ draft })} />
+      <h2>Todos os gatos</h2>
       {cats.isError ? <Notice tone="error" title="Erro">{errorMessage(cats.error)}</Notice> : null}
       <ul className="cat-list">
         {cats.data?.map((c) => (
@@ -44,9 +52,33 @@ export function GatosPage() {
   );
 }
 
-function CatForm({ cat, onClose }: { cat?: Cat; onClose: () => void }) {
+/** A new cat's form filled in from what an Instagram post seems to say. */
+function fromDraft(d: InstagramDraft) {
+  const g = d.guess;
+  const name = g.name ?? "";
+  return {
+    name,
+    sex: g.sex,
+    ageYears: g.ageYears,
+    status: g.status ?? "para-adocao",
+    energy: g.energy,
+    summary: g.summary,
+    story: g.story,
+    traits: g.traits,
+    goodWithKids: g.goodWithKids,
+    goodWithCats: g.goodWithCats,
+    goodWithDogs: g.goodWithDogs,
+    sterilized: g.sterilized,
+    vaccinated: g.vaccinated,
+    microchipped: g.microchipped,
+    photos: d.photos.map((p, i) => ({ ...p, alt: `${name || "Gato"}, foto ${i + 1}` })),
+  };
+}
+
+function CatForm({ cat: saved, draft, onClose }: { cat?: Cat; draft?: InstagramDraft; onClose: () => void }) {
   const api = useApi();
   const qc = useQueryClient();
+  const cat: Partial<Cat> | undefined = saved ?? (draft ? fromDraft(draft) : undefined);
   const [f, setF] = useState({
     name: cat?.name ?? "",
     sex: cat?.sex ?? "femea",
@@ -55,7 +87,7 @@ function CatForm({ cat, onClose }: { cat?: Cat; onClose: () => void }) {
     energy: cat?.energy ?? "equilibrado",
     summary: cat?.summary ?? "",
     story: cat?.story ?? "",
-    traits: cat?.traits.join(", ") ?? "",
+    traits: cat?.traits?.join(", ") ?? "",
     kids: toTri(cat?.goodWithKids),
     cats: toTri(cat?.goodWithCats),
     dogs: toTri(cat?.goodWithDogs),
@@ -64,18 +96,18 @@ function CatForm({ cat, onClose }: { cat?: Cat; onClose: () => void }) {
     vaccinated: cat?.vaccinated ?? false,
     microchipped: cat?.microchipped ?? false,
     photos: cat?.photos ?? [],
-    // A new cat has usually just arrived.
-    arrivedAt: cat ? cat.arrivedAt ?? "" : new Date().toISOString().slice(0, 10),
+    // A new cat has usually just arrived; a cat from Instagram may have been at the gatil for a while.
+    arrivedAt: saved ? saved.arrivedAt ?? "" : draft ? "" : new Date().toISOString().slice(0, 10),
     translations: cat?.translations as Translations | undefined,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
 
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (f.photos.length === 0) throw new Error("Adicione pelo menos uma fotografia.");
       if (f.photos.some((p) => p.alt.trim().length < 3)) throw new Error("Escreva uma descrição curta em cada fotografia.");
       const input: CatInput = {
-        slug: cat?.slug ?? slugify(f.name),
+        slug: saved?.slug ?? slugify(f.name),
         name: f.name,
         sex: f.sex,
         ageYears: Number(f.ageYears),
@@ -99,16 +131,25 @@ function CatForm({ cat, onClose }: { cat?: Cat; onClose: () => void }) {
         happyEnding: cat?.happyEnding,
         translations: f.translations as CatInput["translations"],
       };
-      return cat ? api.updateCat(cat.id, input) : api.createCat(input);
+      if (saved) return api.updateCat(saved.id, input);
+      const created = await api.createCat(input);
+      // The post never comes back as a draft. The cat is already saved if this fails, so it does not stop.
+      if (draft) await api.closeInstagramDraft(draft.id).catch(() => undefined);
+      return created;
     },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["cats"] }); onClose(); },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["cats"] });
+      if (draft) await qc.invalidateQueries({ queryKey: ["instagram"] });
+      onClose();
+    },
   });
 
   return (
     <form className="gn-stack gn-stack--m" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <div><Button variant="quiet" onClick={onClose}>← Voltar</Button></div>
-      <h1>{cat ? `Editar ${cat.name}` : "Novo gato"}</h1>
-      <TextField id="c-name" label="Nome" value={f.name} onChange={(e) => set("name", e.target.value)} hint={!cat && f.name ? `Endereço: /adotar/${slugify(f.name)}` : undefined} />
+      <h1>{saved ? `Editar ${saved.name}` : draft ? "Novo gato do Instagram" : "Novo gato"}</h1>
+      {draft ? <DraftNotice draft={draft} /> : null}
+      <TextField id="c-name" label="Nome" value={f.name} onChange={(e) => set("name", e.target.value)} hint={!saved && f.name ? `Endereço: /adotar/${slugify(f.name)}` : undefined} />
       <section className="gn-stack gn-stack--s" aria-labelledby="c-photos">
         <h2 id="c-photos">Fotografias</h2>
         <PhotoManager photos={f.photos} onChange={(photos) => set("photos", photos)} altFor={(n) => `${f.name || "Gato"}, foto ${n}`} previews={CAT_PREVIEWS} />
@@ -150,5 +191,21 @@ function CatForm({ cat, onClose }: { cat?: Cat; onClose: () => void }) {
       {save.isError ? <Notice tone="error" title="Não foi guardado">{errorMessage(save.error)}</Notice> : null}
       <div><Button type="submit" disabled={save.isPending}>{save.isPending ? "A guardar…" : "Guardar gato"}</Button></div>
     </form>
+  );
+}
+
+/** Where the draft came from, and the post's own words to compare with. */
+function DraftNotice({ draft }: { draft: InstagramDraft }) {
+  return (
+    <div className="gn-stack gn-stack--s">
+      <Notice title="Rascunho feito a partir do Instagram">
+        Preenchemos o que o texto da publicação parecia dizer. Confirme tudo, sobretudo a situação, a idade, o sexo e as vacinas, antes de guardar: só depois o gato aparece no site.
+      </Notice>
+      <details>
+        <summary>Ver o texto da publicação de {formatDate(draft.postedAt)}</summary>
+        <p className="instagram__caption">{draft.caption}</p>
+        <p><a href={draft.permalink} target="_blank" rel="noopener noreferrer">Abrir no Instagram<span className="gn-sr-only"> (abre noutra janela)</span></a></p>
+      </details>
+    </div>
   );
 }
