@@ -17,7 +17,8 @@ import {
   type NotificationGroup,
   type VolunteerCare,
 } from "@gn/domain";
-import { Badge, Button, Checkbox, Modal, MonthCalendar, Notice, TextArea, useModalHistory, type CalendarDay, photoSizes } from "@gn/ui";
+import { Badge, Button, Checkbox, InstallApp, Modal, MonthCalendar, Notice, TextArea, useModalHistory, type CalendarDay, photoSizes } from "@gn/ui";
+import { PENDING_DOSE, pendingList, SYNC_EVENT } from "@/lib/sincronizar";
 import { CUIDADOS_EVENT, cuidadosClient, tryAsDemoVolunteer, type DoseRef } from "@/lib/cuidados";
 import { CommentWindow, NoteCard, TeamComments, useCommentWindow } from "./ComentarGato";
 
@@ -35,27 +36,44 @@ const movedLabel = (iso: string) => { const ago = timeAgo(iso); return /^\d/.tes
 const kinds = careAlertKindSchema.options;
 
 type Flash = { tone: "success" | "error"; text: string } | null;
-type Act = (run: () => Promise<{ ok: boolean; message?: string }>, done: string) => Promise<boolean>;
+type Act = (run: () => Promise<{ ok: boolean; message?: string; queued?: boolean }>, done: string) => Promise<boolean>;
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+const QUEUED = "Sem rede: ficou guardado neste telemóvel e enviamos assim que voltar a ligação.";
 
 /** /conta/gatil: everything a volunteer needs on a shift, on one page that is always current. */
 export function NoGatil() {
   const client = cuidadosClient();
-  const [care, setCare] = useState<VolunteerCare | null | "a-carregar" | "erro">("a-carregar");
+  const [care, setCare] = useState<(VolunteerCare & { offlineSince?: string }) | null | "a-carregar" | "erro">("a-carregar");
   const [flash, setFlash] = useState<Flash>(null);
+  const [waiting, setWaiting] = useState(0);
   const comment = useCommentWindow();
 
   const load = useCallback(async () => {
+    // First send what was done without network, so the page shows what everyone sees.
+    const { sent, failed } = await client.sync();
+    if (failed.length > 0) setFlash({ tone: "error", text: failed.map((f) => `Não foi possível enviar um ${f.label}: ${f.message}`).join(" ") });
+    else if (sent > 0) setFlash({ tone: "success", text: sent === 1 ? "A ligação voltou: enviámos o que ficou guardado no telemóvel." : `A ligação voltou: enviámos ${sent} registos que ficaram guardados no telemóvel.` });
     try { setCare(await client.overview()); } catch { setCare("erro"); }
   }, [client]);
   useEffect(() => {
+    // Lets this page open from the home screen without network (public/sw.js). The page still works without it.
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register(`${BASE}/sw.js`).catch(() => undefined);
+  }, []);
+  useEffect(() => {
     void load();
+    const count = () => setWaiting(pendingList().length);
+    count();
+    const back = () => void load();
+    window.addEventListener(SYNC_EVENT, count);
+    window.addEventListener("online", back);
     // Every minute while the page is on screen; nothing while the phone is locked or another tab is open.
-    return whileVisible(() => void load(), 60_000);
+    const stop = whileVisible(() => void load(), 60_000);
+    return () => { stop(); window.removeEventListener(SYNC_EVENT, count); window.removeEventListener("online", back); };
   }, [load]);
 
   const act: Act = async (run, done) => {
     const r = await run();
-    setFlash(r.ok ? { tone: "success", text: done } : { tone: "error", text: r.message ?? "Não foi possível guardar." });
+    setFlash(r.ok ? { tone: "success", text: r.queued ? `${done} ${QUEUED}` : done } : { tone: "error", text: r.message ?? "Não foi possível guardar." });
     await load();
     window.dispatchEvent(new Event(CUIDADOS_EVENT));
     return r.ok;
@@ -78,6 +96,13 @@ export function NoGatil() {
 
   return (
     <div className="gn-stack gn-stack--l gatil">
+      {care.offlineSince ? (
+        <Notice tone="warning" title="Sem rede: está a ver o turno guardado neste telemóvel">
+          <p>Atualizado pela última vez {timeAgo(care.offlineSince)}. Pode marcar doses e deixar comentários: ficam guardados e são enviados quando voltar a ligação. Até lá, os outros voluntários não os veem.</p>
+        </Notice>
+      ) : waiting > 0 ? (
+        <Notice tone="info" title={waiting === 1 ? "1 registo à espera de rede para ser enviado" : `${waiting} registos à espera de rede para serem enviados`} />
+      ) : null}
       {flash ? <Notice tone={flash.tone} title={flash.text} /> : null}
       <ShiftHeader care={care} />
       {care.shift ? null : <JoinShift care={care} act={act} />}
@@ -123,6 +148,7 @@ export function NoGatil() {
       {care.shift ? <JoinShift care={care} act={act} /> : null}
       <Notifications care={care} act={act} />
       <MutePrefs care={care} act={act} />
+      <InstallApp appName="Gatil GN" icon={`${BASE}/icon-192.png`} intro="Abra o seu turno com um toque no ecrã principal, como qualquer app, mesmo quando o gatil não tem rede. Não precisa da Play Store nem da App Store, e continua a abrir também no navegador." />
     </div>
   );
 }
@@ -177,7 +203,8 @@ function DoseRow({ item, date, canAct, act }: { item: CareRoundItem; date: strin
         <p className="gatil__gato"><strong>{item.cat.name}</strong> <Where location={item.location} /></p>
         <p>{med.name}, {med.dose}{med.withFood ? ", com comida" : ""}</p>
         {med.instructions ? <p className="small">{med.instructions}</p> : null}
-        {item.given ? <p className="gatil__ok">Dada por {item.given.by.name} às {hour.format(new Date(item.given.givenAt))}. Não dê outra vez.</p> : null}
+        {item.given?.id === PENDING_DOSE ? <p className="gatil__ok">Marcou neste telemóvel às {hour.format(new Date(item.given.givenAt))}, sem rede. Não dê outra vez. Os outros veem quando voltar a ligação.</p>
+          : item.given ? <p className="gatil__ok">Dada por {item.given.by.name} às {hour.format(new Date(item.given.givenAt))}. Não dê outra vez.</p> : null}
         {!item.given && item.task?.status === "aberta" ? <p className="gatil__importante">À espera de quem possa dar. {item.task.createdBy.name}: “{item.task.comment}”</p> : null}
         {!item.given && item.task?.status === "aceite" ? <p>{item.task.acceptedBy!.name} ficou com esta dose.</p> : null}
         {canAct && !item.given ? (

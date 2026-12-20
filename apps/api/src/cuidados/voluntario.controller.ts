@@ -24,7 +24,13 @@ import { volunteerIdFromPhone } from "../common/volunteer";
 import { PatinhasService } from "../patinhas/service";
 import { CareService } from "./care.service";
 
-const doseSchema = z.object({ medicationId: z.string(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^\d{2}:\d{2}$/) });
+const doseSchema = z.object({
+  medicationId: z.string(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  time: z.string().regex(/^\d{2}:\d{2}$/),
+  /** When it was given, if the phone had no network then and sends it later. */
+  givenAt: z.string().datetime().optional(),
+});
 
 /**
  * The volunteer's own care page on the site. Volunteers never see the back office: they see the cats of
@@ -111,9 +117,9 @@ export class VoluntarioCuidadosController {
   async give(@Headers("authorization") auth: string | undefined, @Body() body: unknown) {
     const ctx = await this.context(auth);
     this.requireVolunteer(ctx.duty);
-    const { medicationId, date, time } = parseBody(doseSchema, body);
+    const { medicationId, date, time, givenAt } = parseBody(doseSchema, body);
     const med = await this.canHandleDose(ctx, medicationId, date, time);
-    return this.care.giveDose(med, date, time, ctx.by);
+    return this.care.giveDose(med, date, time, ctx.by, givenAt);
   }
 
   @Post("nao-consigo")

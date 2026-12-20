@@ -1,13 +1,25 @@
 {
+  "id": "/",
   "name": "Gestão Gatos de Ninguém",
   "short_name": "Gestão GN",
+  "description": "Gestão do gatil, dos gatos, das escalas e dos pedidos da Associação Gatos de Ninguém.",
+  "lang": "pt-PT",
+  "dir": "ltr",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
+  "orientation": "any",
+  "background_color": "#1c1a1b",
   "theme_color": "#ffffff",
+  "categories": ["productivity"],
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Medicação de hoje", "short_name": "Cuidados", "url": "/cuidados", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Escalas", "url": "/escalas", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Pedidos", "url": "/pedidos", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }

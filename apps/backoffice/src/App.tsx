@@ -1,7 +1,7 @@
 import { useMemo, useState, type MouseEvent } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { AnimatedLogo, Button, Container, Notice, TextField } from "@gn/ui";
+import { AnimatedLogo, Button, Checkbox, Container, Notice, TextField, runsInstalled } from "@gn/ui";
 import { SideMenu } from "./components/SideMenu";
 import { menu } from "./lib/menu";
 import { ApiContext, httpApi, useFeatures, type Api } from "./lib/api";
@@ -25,17 +25,29 @@ import { IdiomasPage } from "./pages/IdiomasPage";
 const TOKEN_KEY = "gn-admin-token";
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
 
+/** The code lives only while the tab is open, unless the person asked to stay signed in on this device. */
 function readToken() {
-  try { return sessionStorage.getItem(TOKEN_KEY) ?? ""; } catch { return ""; }
+  try { return sessionStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY) ?? ""; } catch { return ""; }
+}
+
+function saveToken(token: string, remember: boolean) {
+  try {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    if (remember) localStorage.setItem(TOKEN_KEY, token);
+  } catch { /* storage unavailable */ }
+}
+
+function forgetToken() {
+  try { sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
 }
 
 export function App() {
   const [token, setToken] = useState(readToken);
   const api = useMemo(() => (token ? httpApi(API_URL, token) : null), [token]);
-  if (!api) return <Login onLogin={(t) => { try { sessionStorage.setItem(TOKEN_KEY, t); } catch { /* ignore */ } setToken(t); }} />;
+  if (!api) return <Login onLogin={(t, remember) => { saveToken(t, remember); setToken(t); }} />;
   return (
     <BrowserRouter>
-      <Shell api={api} onLogout={() => { try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } setToken(""); }} />
+      <Shell api={api} onLogout={() => { forgetToken(); setToken(""); }} />
     </BrowserRouter>
   );
 }
@@ -99,8 +111,10 @@ function Menu({ currentPath, onLogout }: { currentPath: string; onLogout?: () =>
   return <SideMenu groups={groups} currentPath={currentPath} counts={counts} onLogout={onLogout} />;
 }
 
-function Login({ onLogin }: { onLogin: (token: string) => void }) {
+export function Login({ onLogin }: { onLogin: (token: string, remember: boolean) => void }) {
   const [token, setToken] = useState("");
+  // In the installed app, closing it would otherwise sign the person out every time.
+  const [remember, setRemember] = useState(runsInstalled);
   const [error, setError] = useState<string>();
   const [checking, setChecking] = useState(false);
   async function submit(e: React.FormEvent) {
@@ -108,7 +122,7 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
     setChecking(true);
     try {
       await httpApi(API_URL, token).adoptionInterests();
-      onLogin(token);
+      onLogin(token, remember);
     } catch {
       setError("Código de acesso errado ou servidor indisponível.");
     } finally {
@@ -123,6 +137,7 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
           <h1>Gestão Gatos de Ninguém</h1>
           <p className="gn-lead">Escreva o código de acesso da equipa.</p>
           <TextField id="token" label="Código de acesso" type="password" autoComplete="current-password" value={token} onChange={(e) => setToken(e.target.value)} />
+          <Checkbox id="lembrar" label="Manter a sessão iniciada neste aparelho" hint="Só num telemóvel ou computador pessoal." checked={remember} onChange={setRemember} />
           {error ? <Notice tone="error" title="Não foi possível entrar">{error}</Notice> : null}
           <Button type="submit" disabled={!token || checking} block>{checking ? "A verificar…" : "Entrar"}</Button>
           <p className="small muted">Em breve: entrada com email para cada voluntário.</p>

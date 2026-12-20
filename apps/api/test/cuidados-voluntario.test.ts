@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import type { Account, CareAlert, Contact } from "@gn/domain";
 import { createApp } from "../src/app";
+import { offlineMoment } from "../src/cuidados/care.service";
 import { InMemoryContentRepository } from "../src/content/in-memory.repository";
 import { InMemoryPatinhasRepository } from "../src/patinhas/repository";
 
@@ -81,6 +82,14 @@ describe("the volunteer's care page", () => {
     expect(res.statusCode).toBe(201);
     expect(res.json().by).toMatchObject({ name: "Ana Ribeiro", accountId: "conta-1" });
     expect((await req("POST", "/conta/eu/cuidados/tomas", { medicationId: "med-2", date: "2026-11-07", time: "09:00" }, ana)).statusCode).toBe(409);
+  });
+
+  it("keeps the real time of a dose sent later by a phone that had no network", async () => {
+    tick();
+    const givenAt = new Date(clock.getTime() - 40 * 60_000).toISOString();
+    const res = await req("POST", "/conta/eu/cuidados/tomas", { medicationId: "med-1", date: "2026-11-07", time: "08:00", givenAt }, ana);
+    expect(res.statusCode).toBe(201);
+    expect(res.json().givenAt).toBe(givenAt);
   });
 });
 
@@ -202,5 +211,15 @@ describe("comments about any cat", () => {
     expect(future.json().message).toBe("A data e a hora não podem ser no futuro.");
     expect((await req("POST", "/conta/eu/cuidados/notas", { catId: "cat-3", text: "Olá" }, joao)).statusCode).toBe(403);
     expect((await req("POST", "/conta/eu/cuidados/fotos", { type: "image/jpeg", data: jpeg })).statusCode).toBe(401);
+  });
+});
+
+describe("doses sent later", () => {
+  const now = new Date("2026-11-07T10:00:00.000Z");
+  it("trusts only a past time from the last 12 hours", () => {
+    expect(offlineMoment("2026-11-07T09:15:00.000Z", now)).toBe("2026-11-07T09:15:00.000Z");
+    expect(offlineMoment(undefined, now)).toBe(now.toISOString());
+    expect(offlineMoment("2026-11-06T08:00:00.000Z", now)).toBe(now.toISOString());
+    expect(offlineMoment("2026-11-07T12:00:00.000Z", now)).toBe(now.toISOString());
   });
 });

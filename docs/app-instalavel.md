@@ -1,0 +1,28 @@
+# The apps on the phone (no app store)
+
+Both apps are web apps that can be installed (PWA). They open from an icon on the home screen, full screen,
+and keep working in the browser too, with the same data.
+
+| App | Address | Who | Icon |
+|---|---|---|---|
+| **Gestão GN** | https://gestao.gatosdeninguem.pt | the team (back office) | white cat on black |
+| **Gatil GN** | https://gatosdeninguem.pt/conta/gatil | volunteers on a shift | black cat on white |
+
+## Installing
+
+- **Android (Chrome, Samsung Internet, Edge):** open the address; the "Instalar app" button on *Hoje* (Gestão) or at the end of *O meu turno* (Gatil) installs it. Otherwise: browser menu ⋮ → *Instalar app*.
+- **iPhone / iPad:** open the address in Safari → *Partilhar* → *Adicionar ao ecrã principal*.
+
+The back office asks "Manter a sessão iniciada neste aparelho": ticked by default inside the installed app,
+so closing it does not sign the person out. Only on a personal device.
+
+## Without network (gatil)
+
+- Both apps open without network (`public/sw.js` keeps only the app's own files, never API answers).
+- *Gatil GN* keeps the last shift seen on the phone (`apps/web/lib/sincronizar.ts`). Without network a
+  volunteer can mark doses as given, ask for help ("Não consigo dar") and leave comments without photos. They
+  wait on the phone and are sent, oldest first, as soon as the network returns; a dose keeps the time it was
+  really given (the API trusts it up to 12 hours back). If someone else gave the same dose meanwhile, the
+  server refuses the copy and the page says so.
+- Until it syncs, other volunteers do not see what was marked offline; the page says this clearly.
+- Signing out removes the saved shift and anything still waiting from the phone.
