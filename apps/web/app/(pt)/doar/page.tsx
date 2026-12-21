@@ -31,10 +31,10 @@ export default async function DonatePage({ params }: LangProps) {
           <div className="gn-stack gn-stack--m">
             <h2>{t({ pt: "Transferência bancária", en: "Bank transfer", es: "Transferencia bancaria", fr: "Virement bancaire" })}</h2>
             <p>{t({
-              pt: "Transfira qualquer valor para a conta da associação. Indique o seu NIF na descrição se quiser recibo. 35 euros pagam uma esterilização.",
-              en: "Transfer any amount to the association’s account. Put your Portuguese tax number (NIF) in the description if you would like a receipt. 35 euros pays for one neutering.",
-              es: "Transfiera cualquier cantidad a la cuenta de la asociación. Indique su NIF portugués en el concepto si quiere recibo. 35 euros pagan una esterilización.",
-              fr: "Virez le montant de votre choix sur le compte de l’association. Indiquez votre numéro fiscal portugais (NIF) dans le libellé si vous voulez un reçu. 35 euros paient une stérilisation.",
+              pt: "Transfira qualquer valor para a conta da associação. Indique o seu NIF na descrição se quiser recibo. 35 euros pagam o chip e a 1.ª vacina de um gato. Uma esterilização custa 80 euros.",
+              en: "Transfer any amount to the association’s account. Put your Portuguese tax number (NIF) in the description if you would like a receipt. 35 euros pays for a cat’s microchip and first vaccine. One neutering costs 80 euros.",
+              es: "Transfiera cualquier cantidad a la cuenta de la asociación. Indique su NIF portugués en el concepto si quiere recibo. 35 euros pagan el microchip y la primera vacuna de un gato. Una esterilización cuesta 80 euros.",
+              fr: "Virez le montant de votre choix sur le compte de l’association. Indiquez votre numéro fiscal portugais (NIF) dans le libellé si vous voulez un reçu. 35 euros paient la puce et le premier vaccin d’un chat. Une stérilisation coûte 80 euros.",
             })}</p>
             <CopyIban iban={IBAN} />
             <Notice tone="info" title={t({ pt: "Em breve: MB WAY e cartão", en: "Coming soon: MB WAY and card", es: "Próximamente: MB WAY y tarjeta", fr: "Bientôt : MB WAY et carte" })}>

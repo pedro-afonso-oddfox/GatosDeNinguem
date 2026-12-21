@@ -15,10 +15,10 @@ export function DonateBand({ impact }: { impact: Impact }) {
           <div className="gn-stack gn-stack--s">
             <h2 id="doar-home">{t({ pt: "Não pode adotar? Pode doar.", en: "Can’t adopt? You can donate.", es: "¿No puede adoptar? Puede donar.", fr: "Vous ne pouvez pas adopter ? Vous pouvez donner." })}</h2>
             <p>{t({
-              pt: `Os donativos pagam a comida, as vacinas e o veterinário dos ${n} gatos do gatil. 35 euros pagam uma esterilização.`,
-              en: `Donations pay for the food, vaccines and vet care of the ${n} cats at the shelter. 35 euros pays for one neutering.`,
-              es: `Los donativos pagan la comida, las vacunas y el veterinario de los ${n} gatos del refugio. 35 euros pagan una esterilización.`,
-              fr: `Les dons paient la nourriture, les vaccins et le vétérinaire des ${n} chats du refuge. 35 euros paient une stérilisation.`,
+              pt: `Os donativos pagam a comida, as vacinas e o veterinário dos ${n} gatos do gatil. 35 euros pagam o chip e a 1.ª vacina de um gato. Uma esterilização custa 80 euros.`,
+              en: `Donations pay for the food, vaccines and vet care of the ${n} cats at the shelter. 35 euros pays for a cat’s microchip and first vaccine. One neutering costs 80 euros.`,
+              es: `Los donativos pagan la comida, las vacunas y el veterinario de los ${n} gatos del refugio. 35 euros pagan el microchip y la primera vacuna de un gato. Una esterilización cuesta 80 euros.`,
+              fr: `Les dons paient la nourriture, les vaccins et le vétérinaire des ${n} chats du refuge. 35 euros paient la puce et le premier vaccin d’un chat. Une stérilisation coûte 80 euros.`,
             })}</p>
           </div>
           {campaign ? <CampaignMeter campaign={campaign} /> : null}
