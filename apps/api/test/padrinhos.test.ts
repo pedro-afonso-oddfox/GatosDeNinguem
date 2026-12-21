@@ -168,3 +168,33 @@ describe("the godparent's own page", () => {
     expect((await req("POST", `/conta/eu/apadrinhamentos/${carlas.id}/cancelar`, {}, ana)).statusCode).toBe(404);
   });
 });
+
+describe("the team turns down a request or removes a godparent in the back office", () => {
+  it("refuses a request made on the site: it ends without charging anything", async () => {
+    await req("POST", "/escalas/padrinhos/pedido", { catSlug: "mia", name: "Paulo Reis", email: "paulo@exemplo.pt", monthlyAmount: 6, payment: "transferencia", consent: true });
+    const paulo = (await sponsorships()).find((s) => s.sponsorName === "Paulo Reis")!;
+    const calls = stripeCalls.length;
+    const res = await req("POST", `/escalas/padrinhos/${paulo.id}/recusar`, { by: "Rita Gomes" }, admin);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ active: false, pending: false, closed: { reason: "recusado", by: "Rita Gomes" } });
+    expect(stripeCalls.length).toBe(calls);
+    // Only a request still waiting can be refused.
+    expect((await req("POST", `/escalas/padrinhos/${paulo.id}/recusar`, {}, admin)).statusCode).toBe(409);
+  });
+
+  it("removes an active godparent and stops their monthly debit at the bank", async () => {
+    await req("POST", "/escalas/padrinhos/pedido", { catSlug: "estrela", name: "Joana Paiva", email: "joana@exemplo.pt", monthlyAmount: 10, consent: true });
+    const joana = (await sponsorships()).find((s) => s.sponsorName === "Joana Paiva")!;
+    await stripeEvent("checkout.session.completed", { mode: "subscription", client_reference_id: joana.id, subscription: "sub_2", customer: "cus_2" });
+    const res = await req("POST", `/escalas/padrinhos/${joana.id}/remover`, {}, admin);
+    expect(res.statusCode).toBe(200);
+    expect(stripeCalls.at(-1)).toMatchObject({ method: "DELETE", url: "https://api.stripe.com/v1/subscriptions/sub_2" });
+    expect((await sponsorships()).find((s) => s.id === joana.id)).toMatchObject({ active: false, closed: { reason: "removido" }, debit: { status: "cancelado" } });
+    expect((await req("POST", `/escalas/padrinhos/${joana.id}/remover`, {}, admin)).statusCode).toBe(409);
+  });
+
+  it("is only for the team", async () => {
+    expect((await req("POST", "/escalas/padrinhos/sp-1/remover", {})).statusCode).toBe(401);
+    expect((await req("POST", "/escalas/padrinhos/nao-existe/remover", {}, admin)).statusCode).toBe(404);
+  });
+});

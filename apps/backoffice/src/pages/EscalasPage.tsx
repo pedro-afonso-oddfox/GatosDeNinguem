@@ -307,11 +307,24 @@ function Sponsors() {
     mutationFn: ({ needsUpdate: _n, pending: _p, ...s }: Sponsorship & { needsUpdate: boolean }) => api.saveSponsorship({ ...s, active: true, startDate: lisbonDate(new Date().toISOString()) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["sponsors"] }),
   });
+  const [author] = useAuthor();
+  const close = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: "recusar" | "remover" }) => api.closeSponsorship(id, action, author?.name),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sponsors"] }),
+  });
+  const refuse = (s: Sponsorship) => {
+    if (window.confirm(`Recusar o pedido de ${s.sponsorName} para apadrinhar ${s.catSlug}? O pedido sai da lista.`)) close.mutate({ id: s.id, action: "recusar" });
+  };
+  const remove = (s: Sponsorship) => {
+    const debit = s.debit && s.debit.status !== "cancelado" ? " O débito mensal no banco também para." : "";
+    if (window.confirm(`Remover ${s.sponsorName} como padrinho de ${s.catSlug}?${debit} Deixa de receber notícias.`)) close.mutate({ id: s.id, action: "remover" });
+  };
   // Requests waiting for the godparent to finish the debit on the bank page need nothing from the team yet.
   const asked = list.data?.filter((s) => s.pending && s.debit?.status !== "a-configurar") ?? [];
   const waitingDebit = list.data?.filter((s) => s.pending && s.debit?.status === "a-configurar") ?? [];
   const due = list.data?.filter((s) => s.needsUpdate) ?? [];
   const failed = list.data?.filter((s) => s.active && s.debit?.status === "falhou") ?? [];
+  const gone = list.data?.filter((s) => s.closed).sort((a, b) => b.closed!.at.localeCompare(a.closed!.at)) ?? [];
   const sponsoredCats = [...new Set(list.data?.filter((s) => s.active).map((s) => s.catSlug) ?? [])];
   return (
     <div className="gn-stack gn-stack--m">
@@ -326,7 +339,8 @@ function Sponsors() {
                 <p className="small">{[s.email, s.phone].filter(Boolean).join(" · ")} · pedido a {s.startDate}</p>
                 {s.message ? <p className="small">“{s.message}”</p> : null}
                 <div className="action-row">
-                  <Button onClick={() => confirm.mutate(s)} disabled={confirm.isPending}>Confirmar padrinho<span className="gn-sr-only"> {s.sponsorName}</span></Button>
+                  <Button onClick={() => confirm.mutate(s)} disabled={confirm.isPending || close.isPending}>Confirmar padrinho<span className="gn-sr-only"> {s.sponsorName}</span></Button>
+                  <Button variant="secondary" onClick={() => refuse(s)} disabled={confirm.isPending || close.isPending}>Recusar pedido<span className="gn-sr-only"> {s.sponsorName}</span></Button>
                 </div>
               </div></li>
             ))}
@@ -334,6 +348,8 @@ function Sponsors() {
           {confirm.error ? <Notice tone="error" title="Não foi confirmado">{errorMessage(confirm.error)}</Notice> : null}
         </section>
       ) : null}
+      {close.error ? <Notice tone="error" title="Não foi possível">{errorMessage(close.error)}</Notice> : null}
+      {close.data ? <Notice tone="success" title={close.data.closed?.reason === "recusado" ? "Pedido recusado" : "Padrinho removido"}>{close.data.sponsorName} já não aparece na lista{close.data.debit ? " e o débito mensal parou" : ""}.</Notice> : null}
       {failed.length > 0 ? (
         <Notice tone="warning" title={failed.length === 1 ? "1 débito falhou" : `${failed.length} débitos falharam`}>
           O banco volta a tentar. Se continuar, ligue à pessoa: {failed.map((s) => `${s.sponsorName} (${s.catSlug})`).join(", ")}.
@@ -342,9 +358,9 @@ function Sponsors() {
       {due.length > 0 ? <Notice tone="warning" title={`${due.length} ${due.length === 1 ? "padrinho espera" : "padrinhos esperam"} notícias`}>Escreva uma novidade, com fotografia, abaixo. Chega a todos os padrinhos do gato.</Notice> : null}
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th scope="col">Padrinho</th><th scope="col">Gato</th><th scope="col">Por mês</th><th scope="col">Pagamento</th><th scope="col">Últimas notícias</th></tr></thead>
+          <thead><tr><th scope="col">Padrinho</th><th scope="col">Gato</th><th scope="col">Por mês</th><th scope="col">Pagamento</th><th scope="col">Últimas notícias</th><th scope="col"><span className="gn-sr-only">Ações</span></th></tr></thead>
           <tbody>
-            {list.data?.filter((s) => !s.pending || s.debit?.status === "a-configurar").map((s) => (
+            {list.data?.filter((s) => !s.closed && (!s.pending || s.debit?.status === "a-configurar")).map((s) => (
               <tr key={s.id}>
                 <td>{s.sponsorName}{s.email ? <><br /><span className="small muted">{s.email}</span></> : null}</td>
                 <td>{s.catSlug}</td>
@@ -354,11 +370,25 @@ function Sponsors() {
                   {s.debit && s.debit.paidCents > 0 ? <><br /><span className="small muted">{euros(s.debit.paidCents / 100)} recebidos</span></> : null}
                 </td>
                 <td>{!s.active ? "—" : s.needsUpdate ? <Badge tone="warning">Enviar notícias</Badge> : s.lastUpdateSentAt}</td>
+                <td>
+                  {s.active ? <Button variant="quiet" onClick={() => remove(s)} disabled={close.isPending}>Remover padrinho<span className="gn-sr-only"> {s.sponsorName}</span></Button>
+                    : s.pending ? <Button variant="quiet" onClick={() => refuse(s)} disabled={close.isPending}>Recusar pedido<span className="gn-sr-only"> {s.sponsorName}</span></Button> : null}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {gone.length > 0 ? (
+        <details>
+          <summary className="small">Pedidos recusados e padrinhos removidos ({gone.length})</summary>
+          <ul className="small">
+            {gone.map((s) => (
+              <li key={s.id}>{s.sponsorName} · {s.catSlug} · {s.closed!.reason === "recusado" ? "pedido recusado" : "removido"} a {lisbonDate(s.closed!.at)}{s.closed!.by ? ` por ${s.closed!.by}` : ""}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
       {waitingDebit.length > 0 ? <p className="small muted">{waitingDebit.length === 1 ? "1 pessoa ainda não terminou" : `${waitingDebit.length} pessoas ainda não terminaram`} o débito na página do banco. Ficam ativas sozinhas quando terminarem.</p> : null}
       {sponsoredCats.length > 0 ? <WriteLetter cats={sponsoredCats} due={new Set(due.map((s) => s.catSlug))} /> : null}
     </div>

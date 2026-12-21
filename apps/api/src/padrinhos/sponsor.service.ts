@@ -105,16 +105,29 @@ export class SponsorService {
   async cancel(account: Account, id: string) {
     const s = await this.ownSponsorship(account, id);
     if (!s.active && !s.pending) throw new ConflictException("Este apadrinhamento já terminou.");
-    if (s.debit && s.debit.status !== "cancelado" && this.options.sponsorDebit) {
+    return this.end(s, "Não foi possível cancelar o débito agora. Tente daqui a pouco ou fale connosco.");
+  }
+
+  /** Back office: the team turns down a request made on the site, or ends a godparent's sponsorship. The debit stops too. */
+  async close(id: string, reason: "recusado" | "removido", by?: string) {
+    const s = (await this.repo.listSponsorships()).find((x) => x.id === id);
+    if (!s) throw new NotFoundException("Padrinho não encontrado.");
+    if (reason === "recusado" && !s.pending) throw new ConflictException("Este pedido já não está à espera de resposta.");
+    if (reason === "removido" && !s.active) throw new ConflictException("Este padrinho já não está ativo.");
+    return this.end(s, "Não foi possível parar o débito no banco agora. Tente daqui a pouco.", { reason, at: this.now().toISOString(), ...(by ? { by } : {}) });
+  }
+
+  private async end(s: Sponsorship, debitError: string, closed?: Sponsorship["closed"]) {
+    if (s.debit && s.debit.status !== "cancelado" && s.debit.subscriptionId && this.options.sponsorDebit) {
       try {
         await this.options.sponsorDebit.cancel(s.debit);
       } catch (err) {
         console.error("Could not cancel the debit", err);
-        throw new ConflictException("Não foi possível cancelar o débito agora. Tente daqui a pouco ou fale connosco.");
+        throw new ConflictException(debitError);
       }
     }
     const at = this.now().toISOString();
-    return this.repo.saveSponsorship({ ...s, active: false, pending: false, ...(s.debit ? { debit: { ...s.debit, status: "cancelado" as const, cancelledAt: at } } : {}) });
+    return this.repo.saveSponsorship({ ...s, active: false, pending: false, ...(closed ? { closed } : {}), ...(s.debit ? { debit: { ...s.debit, status: "cancelado" as const, cancelledAt: at } } : {}) });
   }
 
   // ----- news -----
