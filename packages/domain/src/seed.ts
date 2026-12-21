@@ -256,7 +256,7 @@ export const seedPosts: Post[] = [
     title: "Campanha de esterilização: 18 gatos de rua já operados",
     category: "campanha",
     summary: "Graças aos vossos donativos, esterilizámos 18 gatos da colónia da Meadela este mês. Faltam 12 para a meta.",
-    body: "A esterilização é a forma mais eficaz de controlar as colónias de rua. Cada esterilização custa cerca de 35 euros. Ajude-nos a chegar aos 30.",
+    body: "A esterilização é a forma mais eficaz de controlar as colónias de rua. Cada esterilização custa cerca de 80 euros. Ajude-nos a chegar aos 30.",
     publishedAt: "2026-10-08T09:00:00.000Z",
     cta: { label: "Doar para a campanha", href: "/doar" },
     seo: {},

@@ -217,7 +217,7 @@ export const helpActions: Tr<Record<HelpAction["id"], Pick<HelpAction, "title" |
   pt: ptHelpActions,
   en: {
     partilhar: { title: "Share a cat", description: "Share a cat on WhatsApp or Facebook. Many adoptions start that way." },
-    doar: { title: "Make a donation", description: "Any amount helps pay for food and the vet. 35 euros pays for one neutering." },
+    doar: { title: "Make a donation", description: "Any amount helps pay for food and the vet. 35 euros pays for a cat’s microchip and first vaccine. One neutering costs 80 euros." },
     apadrinhar: { title: "Sponsor a cat", description: "From 5 euros a month, and you get news of your cat." },
     amigo: { title: "Become a Friend of the association", description: "24 euros a year and discounts at our partners." },
     voluntariado: { title: "Do a shift at the shelter", description: "Two hours cleaning, feeding and giving cuddles. No experience needed." },
@@ -227,7 +227,7 @@ export const helpActions: Tr<Record<HelpAction["id"], Pick<HelpAction, "title" |
   },
   es: {
     partilhar: { title: "Compartir un gato", description: "Comparta un gato en WhatsApp o Facebook. Muchas adopciones empiezan así." },
-    doar: { title: "Hacer un donativo", description: "Cualquier cantidad ayuda a pagar comida y veterinario. 35 euros pagan una esterilización." },
+    doar: { title: "Hacer un donativo", description: "Cualquier cantidad ayuda a pagar comida y veterinario. 35 euros pagan el microchip y la primera vacuna de un gato. Una esterilización cuesta 80 euros." },
     apadrinhar: { title: "Apadrinar un gato", description: "Desde 5 euros al mes, y recibe noticias de su ahijado." },
     amigo: { title: "Hacerse Amigo de la asociación", description: "24 euros al año y descuentos en nuestros colaboradores." },
     voluntariado: { title: "Hacer un turno en el refugio", description: "Dos horas limpiando, dando de comer y haciendo mimos. No hace falta experiencia." },
@@ -237,7 +237,7 @@ export const helpActions: Tr<Record<HelpAction["id"], Pick<HelpAction, "title" |
   },
   fr: {
     partilhar: { title: "Partager un chat", description: "Partagez un chat sur WhatsApp ou Facebook. Beaucoup d’adoptions commencent ainsi." },
-    doar: { title: "Faire un don", description: "Chaque euro aide à payer la nourriture et le vétérinaire. 35 euros paient une stérilisation." },
+    doar: { title: "Faire un don", description: "Chaque euro aide à payer la nourriture et le vétérinaire. 35 euros paient la puce et le premier vaccin d’un chat. Une stérilisation coûte 80 euros." },
     apadrinhar: { title: "Parrainer un chat", description: "À partir de 5 euros par mois, avec des nouvelles de votre filleul." },
     amigo: { title: "Devenir Ami de l’association", description: "24 euros par an et des réductions chez nos partenaires." },
     voluntariado: { title: "Faire un créneau au refuge", description: "Deux heures de ménage, de repas et de câlins. Aucune expérience nécessaire." },
