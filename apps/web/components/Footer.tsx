@@ -1,4 +1,4 @@
-import { AnimatedLogo, Container } from "@gn/ui";
+import { Container } from "@gn/ui";
 import { association, contactHref } from "@/lib/association";
 import { langName, langs, locale, localize } from "@/lib/i18n/config";
 import { i18n } from "@/lib/i18n/server";
@@ -11,7 +11,8 @@ const TIKTOK_URL = "https://www.tiktok.com/@gatosdeninguem";
 const oddfoxUrl = (lang: string) =>
   `https://oddfox.pt/${lang === "en" ? "" : `${lang}/`}?utm_source=gatosdeninguem&utm_medium=site&utm_campaign=made_by`;
 
-/** Kept short on purpose: everything here also lives on its own page, so the footer only points the way. */
+/** Kept short on purpose: everything here also lives on its own page, so the footer only points the way.
+ * It is a block of the logo's black, opened by the white logo and a thank-you line, so the site ends warmly instead of on a grey list of links. */
 export function Footer() {
   const { gatil } = association;
   const { lang, t, l } = i18n();
@@ -20,8 +21,34 @@ export function Footer() {
   return (
     <footer className="site-footer">
       <Container>
+        <div className="site-footer__hello">
+          <a href={l("/")} className="site-footer__brand">
+            <img src="/logo-horizontal-branco.svg" alt={t({ pt: "Gatos de Ninguém, voltar ao início", en: "Gatos de Ninguém, back to the start", es: "Gatos de Ninguém, volver al inicio", fr: "Gatos de Ninguém, retour à l’accueil" })} width={143} height={60} loading="lazy" />
+          </a>
+          <p className="site-footer__thanks">
+            {t({ pt: "Cada gato que ajuda deixa de ser de ninguém.", en: "Every cat you help is no longer nobody’s cat.", es: "Cada gato al que ayuda deja de ser de nadie.", fr: "Chaque chat que vous aidez n’est plus le chat de personne." })}
+            <span className="site-footer__thanks-soft"> {t({ pt: "Obrigado por estar desse lado.", en: "Thank you for being there.", es: "Gracias por estar ahí.", fr: "Merci d’être là." })}</span>
+          </p>
+          <ul className="social-links" aria-label={t({ pt: "Siga-nos", en: "Follow us", es: "Síganos", fr: "Suivez-nous" })}>
+            <li>
+              <a href="https://www.facebook.com/GatosdeNinguemViana/" rel="noopener" aria-label="Facebook" title="Facebook">
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z" fill="currentColor" /></svg>
+              </a>
+            </li>
+            <li>
+              <a href="https://www.instagram.com/gatosdeninguem/" rel="noopener" aria-label="Instagram" title="Instagram">
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none" /></svg>
+              </a>
+            </li>
+            <li>
+              <a href={TIKTOK_URL} rel="noopener" aria-label="TikTok" title="TikTok">
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M16.6 3h-3.1v12.3a2.7 2.7 0 1 1-2.7-2.7c.3 0 .5 0 .8.1V9.5a5.9 5.9 0 1 0 5 5.8V9.1a7.6 7.6 0 0 0 4.4 1.4V7.4A4.4 4.4 0 0 1 16.6 3z" fill="currentColor" /></svg>
+              </a>
+            </li>
+          </ul>
+        </div>
         <div className="site-footer__grid">
-          <div className="gn-stack gn-stack--s">
+          <div className="site-footer__news gn-stack gn-stack--s">
             <h2 className="site-footer__title">{t({ pt: "Receba as novidades", en: "Get our news", es: "Reciba las novedades", fr: "Recevez nos nouvelles" })}</h2>
             <NewsletterForm />
           </div>
@@ -46,27 +73,9 @@ export function Footer() {
                 <a href={l(contactHref())}>{t({ pt: "Fale connosco", en: "Contact us", es: "Contacte con nosotros", fr: "Nous contacter" })}</a>
               </span>
             </address>
-            <ul className="social-links" aria-label={t({ pt: "Siga-nos", en: "Follow us", es: "Síganos", fr: "Suivez-nous" })}>
-              <li>
-                <a href="https://www.facebook.com/GatosdeNinguemViana/" rel="noopener" aria-label="Facebook" title="Facebook">
-                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z" fill="currentColor" /></svg>
-                </a>
-              </li>
-              <li>
-                <a href="https://www.instagram.com/gatosdeninguem/" rel="noopener" aria-label="Instagram" title="Instagram">
-                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none" /></svg>
-                </a>
-              </li>
-              <li>
-                <a href={TIKTOK_URL} rel="noopener" aria-label="TikTok" title="TikTok">
-                  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M16.6 3h-3.1v12.3a2.7 2.7 0 1 1-2.7-2.7c.3 0 .5 0 .8.1V9.5a5.9 5.9 0 1 0 5 5.8V9.1a7.6 7.6 0 0 0 4.4 1.4V7.4A4.4 4.4 0 0 1 16.6 3z" fill="currentColor" /></svg>
-                </a>
-              </li>
-            </ul>
           </div>
         </div>
         <div className="site-footer__bottom">
-          <AnimatedLogo size={48} className="site-footer__logo" />
           <div className="gn-stack gn-stack--s">
             <nav aria-label={t({ pt: "Informação legal", en: "Legal information", es: "Información legal", fr: "Informations légales" })} className="site-footer__legal">
               <span>© {association.name} · NIF {association.nif}</span>
