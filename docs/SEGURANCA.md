@@ -12,7 +12,7 @@ O que protege o site, a gestão e a API, e o que ainda depende de configuração
 
 **Dados dos gatos e da equipa**: a medicação, as notas e os alertas do gatil só aparecem a quem um gestor adicionou em Equipa › Pessoas com acesso. Inscrever-se num turno no site, que qualquer pessoa pode fazer, já não chega; os alertas também só vão para a equipa.
 
-**Fotos**: antes de guardar uma foto apagamos a localização GPS, o modelo do telemóvel e outros dados escondidos (EXIF, XMP, IPTC).
+**Fotos**: antes de guardar uma foto apagamos a localização GPS, o modelo do telemóvel e outros dados escondidos (EXIF, XMP, IPTC). As fotos guardadas antes de dezembro de 2026 são limpas uma vez, no mesmo endereço, um minuto depois do primeiro arranque da API com esta versão (o registo diz quantas).
 - A palavra-passe da gestão (`ADMIN_TOKEN`) é comparada em tempo constante.
 
 **Limites por visitante** (`apps/api/src/common/security.ts`)

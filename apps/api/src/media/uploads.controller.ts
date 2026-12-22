@@ -100,3 +100,32 @@ export async function withoutMetadata(type: keyof typeof photoTypes, bytes: Buff
   if (type === "image/webp") return image.webp({ quality: 90 }).toBuffer();
   return image.jpeg({ quality: 90, mozjpeg: true }).toBuffer();
 }
+
+/** Marks the one-off clean-up of photos stored before their metadata was removed on upload (December 2026). */
+const CLEANED_MARKER = "limpeza-metadados-2026-12.txt";
+
+/**
+ * Photos uploaded before December 2026 may still carry GPS and phone details. Goes through them once, in place:
+ * same name and address, so every page that shows them keeps working. Resized copies never had any.
+ * Returns how many photos were cleaned; does nothing on later starts.
+ */
+export async function cleanStoredPhotos(store: PhotoStore): Promise<{ cleaned: number; checked: number } | undefined> {
+  if (await store.read(CLEANED_MARKER)) return undefined;
+  let cleaned = 0;
+  let checked = 0;
+  for (const name of await store.list()) {
+    const match = /^[0-9a-f-]{36}\.(jpg|png|webp)$/.exec(name);
+    if (!match) continue;
+    const bytes = await store.read(name);
+    if (!bytes) continue;
+    checked++;
+    const type = contentTypes[match[1]!] as keyof typeof photoTypes;
+    const clean = await withoutMetadata(type, bytes).catch(() => bytes);
+    if (clean !== bytes) {
+      await store.replace(name, type, clean);
+      cleaned++;
+    }
+  }
+  await store.replace(CLEANED_MARKER, "text/plain", Buffer.from(`Fotos verificadas: ${checked}; limpas: ${cleaned}; ${new Date().toISOString()}\n`));
+  return { cleaned, checked };
+}

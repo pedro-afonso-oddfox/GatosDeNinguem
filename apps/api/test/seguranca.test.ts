@@ -217,3 +217,29 @@ describe("sessions", () => {
     expect(await repo.getLoginCode("b")).toBeDefined();
   });
 });
+
+describe("photos uploaded before the metadata was removed", () => {
+  it("are cleaned once, in place, keeping their address", async () => {
+    const sharp = (await import("sharp")).default;
+    const { cleanStoredPhotos } = await import("../src/media/uploads.controller");
+    const { diskPhotoStore } = await import("../src/media/photo-store");
+    const { mkdtemp } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const store = diskPhotoStore(await mkdtemp(join(tmpdir(), "fotos-")));
+    const base = sharp({ create: { width: 40, height: 30, channels: 3, background: { r: 10, g: 20, b: 30 } } });
+    const withGps = await base.clone().withExif({ IFD0: { Make: "TelemovelDaAna" } }).jpeg().toBuffer();
+    const clean = await base.clone().png().toBuffer();
+    const old = "11111111-1111-1111-1111-111111111111.jpg";
+    const fine = "22222222-2222-2222-2222-222222222222.png";
+    await store.save(old, "image/jpeg", withGps);
+    await store.save(fine, "image/png", clean);
+    await store.save(`${old}.w480.webp`, "image/webp", clean);
+
+    expect(await cleanStoredPhotos(store)).toEqual({ cleaned: 1, checked: 2 });
+    expect((await sharp((await store.read(old))!).metadata()).exif).toBeUndefined();
+    expect((await store.read(fine))!.equals(clean)).toBe(true);
+    // Only once.
+    expect(await cleanStoredPhotos(store)).toBeUndefined();
+  });
+});

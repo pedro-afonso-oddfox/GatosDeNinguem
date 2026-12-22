@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { cleanStoredPhotos, photoStoreFor } from "./media/uploads.controller";
 import { maskContact } from "./common/security";
 import { DEFAULT_CONTACT_RECIPIENTS, emailFrom, resendError } from "./common/association-mail";
 import { InMemoryContentRepository } from "./content/in-memory.repository";
@@ -287,6 +288,13 @@ if (instagram.configured && options.publicUrl) {
   setInterval(checkInstagram, 60 * 60_000).unref();
   setTimeout(checkInstagram, 60_000).unref();
 }
+// Once: photos uploaded before December 2026 lose their GPS and phone details, in place.
+setTimeout(() => {
+  cleanStoredPhotos(photoStoreFor(options))
+    .then((r) => { if (r) console.log(`Photo metadata clean-up: ${r.cleaned} of ${r.checked} photos cleaned.`); })
+    .catch((err) => console.error("Could not clean photo metadata", err));
+}, 60_000).unref();
+
 // Sessions that ended and old sign-in codes are deleted every hour (RGPD: keep only what is needed).
 const accounts = options.patinhas;
 const purge = () => accounts.purgeExpired(new Date()).catch((err) => console.error("Could not delete expired sessions", err));
