@@ -46,6 +46,8 @@ let taskId: string;
 beforeAll(async () => {
   ana = await signIn("912000001");
   joao = await signIn("913000002");
+  // Ana is in the team; João only signs up for shifts until a gestor adds him (see "only volunteers can take it").
+  await req("POST", "/equipa", { contact: "912000001", name: "Ana Ribeiro", role: "voluntario" }, admin);
 });
 
 describe("the volunteer's care page", () => {
@@ -113,6 +115,12 @@ describe("when a dose cannot be given", () => {
     expect((await req("POST", "/conta/eu/cuidados/turnos/shift-4", undefined, joao)).statusCode).toBe(404);
     expect((await req("POST", "/conta/eu/cuidados/turnos/shift-2", undefined, joao)).statusCode).toBe(201);
     expect((await req("POST", "/conta/eu/cuidados/turnos/shift-2", undefined, joao)).statusCode).toBe(409);
+    // Signing up for a shift on his own does not show him the cats' health: anyone can do that.
+    const before = (await req("GET", "/conta/eu/cuidados", undefined, joao)).json();
+    expect(before).toMatchObject({ volunteer: false, cats: [] });
+    expect((await req("POST", `/conta/eu/cuidados/tarefas/${taskId}/aceitar`, undefined, joao)).statusCode).toBe(403);
+    // A gestor adds him to the team.
+    expect((await req("POST", "/equipa", { contact: "913000002", name: "João Costa", role: "voluntario" }, admin)).statusCode).toBe(201);
     const page = (await req("GET", "/conta/eu/cuidados", undefined, joao)).json();
     expect(page.volunteer).toBe(true);
     expect(page.tasks.open.map((t: { id: string }) => t.id)).toEqual([taskId]);

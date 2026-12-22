@@ -82,3 +82,15 @@ describe("sharing a gatil alert in the WhatsApp groups", () => {
     expect(await screen.findByText(/Partilhado/)).toBeInTheDocument();
   });
 });
+
+describe("leaving the management app", () => {
+  it("offers to leave on this device or on every device", async () => {
+    const onLogout = vi.fn();
+    const api = fakeApi(today, allFeatures, rita);
+    render(<MemoryRouter initialEntries={["/"]}><Shell api={api} today={today} onLogout={onLogout} /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole("button", { name: "Sair" }));
+    expect(onLogout).toHaveBeenLastCalledWith();
+    await userEvent.click(screen.getByRole("button", { name: "Sair em todos os aparelhos" }));
+    expect(onLogout).toHaveBeenLastCalledWith(true);
+  });
+});

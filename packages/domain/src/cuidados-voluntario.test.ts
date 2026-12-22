@@ -11,7 +11,7 @@ const ana = { volunteerId: "v1", name: "Ana", phone: "912 000 001", signedUpAt: 
 
 describe("volunteerDuty", () => {
   it("finds today's gatil shift by mobile number, whatever the spacing", () => {
-    const d = volunteerDuty([shift({ id: "hoje", signups: [ana] }), shift({ id: "outro" })], "+351912000001", now);
+    const d = volunteerDuty([shift({ id: "hoje", signups: [ana] }), shift({ id: "outro" })], "+351912000001", now, true);
     expect(d).toMatchObject({ isVolunteer: true, isToday: true });
     expect(d.shift?.id).toBe("hoje");
   });
@@ -19,16 +19,23 @@ describe("volunteerDuty", () => {
   it("shows the next shift ahead of time, but only within a month", () => {
     const soon = shift({ id: "sabado", startsAt: "2026-11-14T10:00:00.000Z", endsAt: "2026-11-14T12:00:00.000Z", signups: [ana] });
     const far = shift({ id: "dezembro", startsAt: "2026-12-12T10:00:00.000Z", endsAt: "2026-12-12T12:00:00.000Z", signups: [ana] });
-    expect(volunteerDuty([soon], "912000001", now)).toMatchObject({ isToday: false, shift: { id: "sabado" } });
-    expect(volunteerDuty([far], "912000001", now).shift).toBeUndefined();
-    expect(volunteerDuty([far], "912000001", now).isVolunteer).toBe(true);
+    expect(volunteerDuty([soon], "912000001", now, true)).toMatchObject({ isToday: false, shift: { id: "sabado" } });
+    expect(volunteerDuty([far], "912000001", now, true).shift).toBeUndefined();
+    expect(volunteerDuty([far], "912000001", now, true).isVolunteer).toBe(true);
   });
 
-  it("lists vet transports and ignores people with no shifts", () => {
+  it("lists vet transports", () => {
     const t = shift({ id: "vet", type: "transporte-vet", signups: [ana] });
-    expect(volunteerDuty([t], "912000001", now).transports.map((s) => s.id)).toEqual(["vet"]);
-    expect(volunteerDuty([t], "913999999", now).isVolunteer).toBe(false);
-    expect(volunteerDuty([t], undefined, now).isVolunteer).toBe(false);
+    expect(volunteerDuty([t], "912000001", now, true).transports.map((s) => s.id)).toEqual(["vet"]);
+  });
+
+  it("shows the cats' care only to people the team added, not to anyone who signed up for a shift", () => {
+    const today = shift({ id: "hoje", signups: [ana] });
+    expect(volunteerDuty([today], "912000001", now, false).isVolunteer).toBe(false);
+    expect(volunteerDuty([today], "912000001", now, true).isVolunteer).toBe(true);
+    // In the team without a shift or a mobile: still sees the cats.
+    expect(volunteerDuty([], undefined, now, true).isVolunteer).toBe(true);
+    expect(volunteerDuty([], undefined, now, false).isVolunteer).toBe(false);
   });
 
   it("collects every volunteer's number for help requests", () => {

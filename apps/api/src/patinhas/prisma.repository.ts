@@ -39,6 +39,14 @@ export class PrismaPatinhasRepository implements PatinhasRepository {
   }
   async saveSession(s: Session) { await this.db.session.create({ data: { tokenHash: s.tokenHash, accountId: s.accountId, expiresAt: new Date(s.expiresAt) } }); }
   async deleteSession(tokenHash: string) { await this.db.session.deleteMany({ where: { tokenHash } }); }
+  async deleteSessionsOf(accountId: string) { await this.db.session.deleteMany({ where: { accountId } }); }
+  async purgeExpired(now: Date) {
+    const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
+    await this.db.$transaction([
+      this.db.session.deleteMany({ where: { expiresAt: { lte: now } } }),
+      this.db.$executeRaw`DELETE FROM "LoginCode" WHERE ("data"->>'expiresAt') <= ${dayAgo}`,
+    ]);
+  }
 
   async listEntries(f: { accountId?: string; from?: string; to?: string } = {}) {
     const rows = await this.db.patinhasEntry.findMany({

@@ -8,7 +8,7 @@ import { crossSiteRequest, forbiddenCrossSite, visitorHeaders } from "@/lib/api-
 const COOKIE = "gn-sessao";
 const MAX_AGE = 180 * 24 * 60 * 60;
 const allowed = new Set([
-  "codigo", "entrar", "sair", "eu", "eu/questionario", "eu/trocas",
+  "codigo", "entrar", "sair", "eu", "eu/sair-de-todos", "eu/questionario", "eu/trocas",
   "eu/apadrinhamentos",
   "eu/cuidados", "eu/cuidados/resumo", "eu/cuidados/tomas", "eu/cuidados/nao-consigo", "eu/cuidados/notas", "eu/cuidados/fotos", "eu/cuidados/vistas", "eu/cuidados/preferencias",
 ]);
@@ -37,7 +37,7 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
 
   const forget = () => jar.set(COOKIE, "", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 0 });
   if (res.status === 204) {
-    if (path === "sair" || (path === "eu" && request.method === "DELETE")) forget();
+    if (path === "sair" || path === "eu/sair-de-todos" || (path === "eu" && request.method === "DELETE")) forget();
     return new Response(null, { status: 204 });
   }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;

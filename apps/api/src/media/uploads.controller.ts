@@ -65,7 +65,7 @@ export async function storePhotoBytes(store: PhotoStore, type: keyof typeof phot
   if (bytes.length > MAX_UPLOAD_BYTES) throw new BadRequestException("A fotografia é demasiado grande (máximo 6 MB).");
   if (!looksLike(type, bytes)) throw new BadRequestException("O ficheiro não parece ser uma fotografia.");
   const name = `${randomUUID()}.${photoTypes[type]}`;
-  await store.save(name, type, bytes);
+  await store.save(name, type, await withoutMetadata(type, bytes));
   return { url: `${base}/uploads/${name}` };
 }
 
@@ -79,4 +79,53 @@ function looksLike(type: keyof typeof photoTypes, b: Buffer) {
   if (type === "image/jpeg") return b[0] === 0xff && b[1] === 0xd8;
   if (type === "image/png") return b.subarray(0, 4).toString("hex") === "89504e47";
   return b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP";
+}
+
+/**
+ * Photos from phones carry where and when they were taken (GPS in EXIF), the phone's model and sometimes the owner's
+ * name. None of it belongs on a public site, so a photo that has any is saved again without it, upright.
+ * Photos without such data are kept exactly as sent.
+ */
+export async function withoutMetadata(type: keyof typeof photoTypes, bytes: Buffer): Promise<Buffer> {
+  const sharp = (await import("sharp")).default;
+  let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
+  try {
+    meta = await sharp(bytes, { limitInputPixels: 40_000_000 }).metadata();
+  } catch {
+    return bytes; // not readable as an image: nothing that a browser would show either
+  }
+  if (!meta.exif && !meta.xmp && !meta.iptc) return bytes;
+  const image = sharp(bytes, { limitInputPixels: 40_000_000 }).rotate().keepIccProfile();
+  if (type === "image/png") return image.png().toBuffer();
+  if (type === "image/webp") return image.webp({ quality: 90 }).toBuffer();
+  return image.jpeg({ quality: 90, mozjpeg: true }).toBuffer();
+}
+
+/** Marks the one-off clean-up of photos stored before their metadata was removed on upload (December 2026). */
+const CLEANED_MARKER = "limpeza-metadados-2026-12.txt";
+
+/**
+ * Photos uploaded before December 2026 may still carry GPS and phone details. Goes through them once, in place:
+ * same name and address, so every page that shows them keeps working. Resized copies never had any.
+ * Returns how many photos were cleaned; does nothing on later starts.
+ */
+export async function cleanStoredPhotos(store: PhotoStore): Promise<{ cleaned: number; checked: number } | undefined> {
+  if (await store.read(CLEANED_MARKER)) return undefined;
+  let cleaned = 0;
+  let checked = 0;
+  for (const name of await store.list()) {
+    const match = /^[0-9a-f-]{36}\.(jpg|png|webp)$/.exec(name);
+    if (!match) continue;
+    const bytes = await store.read(name);
+    if (!bytes) continue;
+    checked++;
+    const type = contentTypes[match[1]!] as keyof typeof photoTypes;
+    const clean = await withoutMetadata(type, bytes).catch(() => bytes);
+    if (clean !== bytes) {
+      await store.replace(name, type, clean);
+      cleaned++;
+    }
+  }
+  await store.replace(CLEANED_MARKER, "text/plain", Buffer.from(`Fotos verificadas: ${checked}; limpas: ${cleaned}; ${new Date().toISOString()}\n`));
+  return { cleaned, checked };
 }

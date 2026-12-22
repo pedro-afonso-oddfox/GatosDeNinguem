@@ -293,6 +293,7 @@ function Settings({ painel, onSaved, onSignedOut }: { painel: MeuPainel; onSaved
       </form>
       <div className="action-row">
         <Button variant="secondary" onClick={async () => { await client.signOut(); onSignedOut(); }}>Sair</Button>
+        <Button variant="quiet" onClick={async () => { await client.signOutEverywhere(); onSignedOut(); }}>Sair em todos os aparelhos</Button>
         {confirmDelete ? null : <Button variant="quiet" onClick={() => setConfirmDelete(true)}>Apagar a minha conta</Button>}
       </div>
       {confirmDelete ? (

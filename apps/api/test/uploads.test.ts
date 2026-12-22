@@ -103,4 +103,15 @@ describe.runIf(Boolean(process.env.DATABASE_URL))("photo uploads kept in the dat
   it("answers 404 for a photo that was never uploaded", async () => {
     expect((await dbApp.inject({ url: "/uploads/00000000-0000-0000-0000-000000000000.png" })).statusCode).toBe(404);
   });
+
+  it("lists and rewrites stored photos, for the one-off metadata clean-up", async () => {
+    const { databasePhotoStore } = await import("../src/media/photo-store");
+    const store = databasePhotoStore(db);
+    const name = "33333333-3333-3333-3333-333333333333.jpg";
+    await db.upload.deleteMany({ where: { name } });
+    await store.save(name, "image/jpeg", Buffer.from("antes"));
+    await store.replace(name, "image/jpeg", Buffer.from("depois"));
+    expect((await store.read(name))!.toString()).toBe("depois");
+    expect(await store.list()).toContain(name);
+  });
 });

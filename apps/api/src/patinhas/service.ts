@@ -34,6 +34,8 @@ import type { ApiOptions } from "../common/options";
 import type { PatinhasRepository } from "./repository";
 
 const SESSION_DAYS = 180;
+/** People in the management team see more (medication, people's data), so their sessions last a month. */
+export const TEAM_SESSION_DAYS = 30;
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const sameHash = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const monthRange = (now: Date) => {
@@ -70,6 +72,8 @@ export class PatinhasService {
       attempts: 0,
       windowStart: window.windowStart,
       sentInWindow: window.sentInWindow,
+      dayStart: window.dayStart,
+      sentInDay: window.sentInDay,
       pending: existing ? undefined : { name: input.name!, consentAt: now.toISOString() },
     });
     await this.options.sendLoginCode?.(contact, code);
@@ -104,7 +108,8 @@ export class PatinhasService {
       await this.syncShiftPoints(account);
     }
     const token = randomBytes(32).toString("base64url");
-    await this.repo.saveSession({ tokenHash: sha256(token), accountId: account.id, expiresAt: new Date(now.getTime() + SESSION_DAYS * 86_400_000).toISOString() });
+    const days = account.teamRole ? TEAM_SESSION_DAYS : SESSION_DAYS;
+    await this.repo.saveSession({ tokenHash: sha256(token), accountId: account.id, expiresAt: new Date(now.getTime() + days * 86_400_000).toISOString() });
     return { token, account, newAccount };
   }
 
@@ -114,6 +119,12 @@ export class PatinhasService {
     const account = session && new Date(session.expiresAt) > this.now() ? await this.repo.getAccount(session.accountId) : undefined;
     if (!account) throw new UnauthorizedException("A sua sessão terminou. Entre outra vez.");
     return account;
+  }
+
+  /** Ends every session of the person signed in with this header. */
+  async signOutEverywhere(header: string | undefined) {
+    const account = await this.accountFromHeader(header);
+    await this.repo.deleteSessionsOf(account.id);
   }
 
   async signOut(header: string | undefined) {

@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { cleanStoredPhotos, photoStoreFor } from "./media/uploads.controller";
 import { maskContact } from "./common/security";
 import { DEFAULT_CONTACT_RECIPIENTS, emailFrom, resendError } from "./common/association-mail";
 import { InMemoryContentRepository } from "./content/in-memory.repository";
@@ -237,6 +238,7 @@ function corsOrigins() {
 
 const adminToken = process.env.ADMIN_TOKEN;
 if (!adminToken || adminToken.length < 16) throw new Error("Set ADMIN_TOKEN (16+ characters) before starting the API.");
+if (adminToken.length < 32 && process.env.DATABASE_URL) console.warn("ADMIN_TOKEN is shorter than 32 characters: use a long random one (it opens the whole management app).");
 
 // Optional parts, all off unless named, e.g. FEATURES=patinhas,trocas,amigo (see docs/funcionalidades.md).
 const features = parseFeatures(process.env.FEATURES);
@@ -286,4 +288,16 @@ if (instagram.configured && options.publicUrl) {
   setInterval(checkInstagram, 60 * 60_000).unref();
   setTimeout(checkInstagram, 60_000).unref();
 }
+// Once: photos uploaded before December 2026 lose their GPS and phone details, in place.
+setTimeout(() => {
+  cleanStoredPhotos(photoStoreFor(options))
+    .then((r) => { if (r) console.log(`Photo metadata clean-up: ${r.cleaned} of ${r.checked} photos cleaned.`); })
+    .catch((err) => console.error("Could not clean photo metadata", err));
+}, 60_000).unref();
+
+// Sessions that ended and old sign-in codes are deleted every hour (RGPD: keep only what is needed).
+const accounts = options.patinhas;
+const purge = () => accounts.purgeExpired(new Date()).catch((err) => console.error("Could not delete expired sessions", err));
+setInterval(purge, 60 * 60_000).unref();
+setTimeout(purge, 90_000).unref();
 await app.listen({ port: Number(process.env.PORT ?? 4000), host: "0.0.0.0" });

@@ -46,6 +46,14 @@ function forgetToken() {
   try { sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
 }
 
+/**
+ * Leaving ends the session on the server too, so a copy of the code left on this device is worth nothing.
+ * `everywhere` also ends it on the person's other phones and computers.
+ */
+function endSession(token: string, everywhere = false) {
+  void fetch(`${API_URL}/conta/${everywhere ? "eu/sair-de-todos" : "sair"}`, { method: "POST", headers: { authorization: `Bearer ${token}` }, keepalive: true }).catch(() => undefined);
+}
+
 /** "/admin" when the back office is served on the site's domain (VITE_BASE), otherwise the root. */
 const ROUTER_BASE = import.meta.env.BASE_URL === "/" ? undefined : import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -55,13 +63,13 @@ export function App() {
   if (!api) return <Login onLogin={(t, remember) => { saveToken(t, remember); setToken(t); }} />;
   return (
     <BrowserRouter basename={ROUTER_BASE}>
-      <Shell api={api} onLogout={() => { forgetToken(); setToken(""); }} />
+      <Shell api={api} onLogout={(everywhere) => { endSession(token, everywhere); forgetToken(); setToken(""); }} />
     </BrowserRouter>
   );
 }
 
 /** Routes and layout; also usable in tests with a fake Api and a MemoryRouter. */
-export function Shell({ api, onLogout, today }: { api: Api; onLogout?: () => void; today?: Date }) {
+export function Shell({ api, onLogout, today }: { api: Api; onLogout?: (everywhere?: boolean) => void; today?: Date }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 10_000 } } }));
   const location = useLocation();
   const navigate = useNavigate();
@@ -113,7 +121,7 @@ export function Shell({ api, onLogout, today }: { api: Api; onLogout?: () => voi
 }
 
 /** The side menu, without pages whose feature is off; Cuidados shows how many care changes this person has not seen yet. */
-function Menu({ currentPath, onLogout }: { currentPath: string; onLogout?: () => void }) {
+function Menu({ currentPath, onLogout }: { currentPath: string; onLogout?: (everywhere?: boolean) => void }) {
   const { unread } = useUnreadAlerts();
   const { features } = useFeatures();
   const { isGestor } = useTeam();

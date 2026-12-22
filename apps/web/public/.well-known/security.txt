@@ -1,0 +1,6 @@
+# Found a security problem on gatosdeninguem.pt? Thank you: please tell us privately
+# through the contact form (topic "Pergunta geral") before telling anyone else.
+Contact: https://gatosdeninguem.pt/contactos
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: pt, en
+Canonical: https://gatosdeninguem.pt/.well-known/security.txt

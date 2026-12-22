@@ -342,7 +342,7 @@ const digits = (phone: string) => {
 const signedUp = (s: Pick<Shift, "signups">, phone: string) => s.signups.some((x) => digits(x.phone) === digits(phone));
 
 export type VolunteerDuty = {
-  /** Has signed up for any shift in the last six months or ahead: counts as a volunteer. */
+  /** In the team (added by a gestor under Equipa › Pessoas com acesso): may see the cats' care and the team's notes. */
   isVolunteer: boolean;
   /** The gatil shift whose care to show: today's, or the next one within a month. */
   shift?: Shift;
@@ -352,11 +352,14 @@ export type VolunteerDuty = {
   transports: Shift[];
 };
 
-export function volunteerDuty(shifts: Shift[], phone: string | undefined, now: Date): VolunteerDuty {
-  if (!phone) return { isVolunteer: false, isToday: false, transports: [] };
+/**
+ * What this person's gatil page shows. Only people the team added see the cats' medication and notes: signing up
+ * for a shift on the public site is open to anyone, so on its own it does not show health data.
+ */
+export function volunteerDuty(shifts: Shift[], phone: string | undefined, now: Date, inTeam: boolean): VolunteerDuty {
+  if (!phone) return { isVolunteer: inTeam, isToday: false, transports: [] };
   const today = lisbonNow(now).date;
   const nowIso = now.toISOString();
-  const since = new Date(now.getTime() - 180 * 86_400_000).toISOString();
   const horizon = new Date(now.getTime() + NEXT_SHIFT_DAYS * 86_400_000).toISOString();
   const mine = shifts.filter((s) => signedUp(s, phone)).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const gatil = mine.filter(isGatilShift);
@@ -364,7 +367,7 @@ export function volunteerDuty(shifts: Shift[], phone: string | undefined, now: D
   const next = gatil.find((s) => s.startsAt > nowIso && s.startsAt <= horizon);
   const shift = todays ?? next;
   return {
-    isVolunteer: mine.some((s) => s.endsAt >= since),
+    isVolunteer: inTeam,
     shift,
     isToday: !!shift && lisbonNow(new Date(shift.startsAt)).date === today,
     transports: mine.filter((s) => s.type === "transporte-vet" && s.endsAt >= nowIso),

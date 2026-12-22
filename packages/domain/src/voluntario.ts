@@ -68,7 +68,7 @@ export type VolunteerCareInput = CareData & {
   notes: VisitNote[];
   alerts: CareAlert[];
   prefs?: CareNotificationPrefs;
-  account: { id: string; phone?: string; name?: string };
+  account: { id: string; phone?: string; name?: string; teamRole?: string };
   now: Date;
 };
 
@@ -78,7 +78,7 @@ export const CALENDAR_DAYS = 62;
 export function buildVolunteerCare(input: VolunteerCareInput) {
   const { account, now } = input;
   const prefs = input.prefs ?? defaultCarePrefs;
-  const duty = volunteerDuty(input.shifts, account.phone, now);
+  const duty = volunteerDuty(input.shifts, account.phone, now, !!account.teamRole);
   // Gatil shifts with room, so someone who is not on one yet can join from their own page.
   const isMine = (sh: Shift) => !!account.phone && sh.signups.some((x) => x.phone.replace(/\D/g, "").endsWith(account.phone!.replace(/\D/g, "").slice(-9)));
   const gatilShifts = input.shifts
@@ -95,7 +95,9 @@ export function buildVolunteerCare(input: VolunteerCareInput) {
       id: sh.id, title: sh.title, startsAt: sh.startsAt, endsAt: sh.endsAt, location: sh.location, notes: sh.notes,
       capacity: sh.capacity, free: freeSpots(sh), mine: isMine(sh), team: sh.signups.map((x) => x.name),
     }));
-  const base = { volunteer: duty.isVolunteer, phoneMissing: !account.phone, prefs, today: lisbonNow(now).date, gatilShifts, gatilCalendar };
+  // On a gatil shift but not (yet) in the team: the page says a gestor still has to add them.
+  const signedUp = gatilCalendar.some((sh) => sh.mine);
+  const base = { volunteer: duty.isVolunteer, signedUp, phoneMissing: !account.phone, prefs, today: lisbonNow(now).date, gatilShifts, gatilCalendar };
   if (!duty.isVolunteer) {
     return { ...base, shift: null, isToday: false, during: [] as CareRoundItem[], rest: [] as CareRoundItem[], cats: [] as CatGuide[], transports: [] as Transport[], tasks: { open: [] as CareTask[], mine: [] as CareTask[] }, notifications: [] as NotificationGroup[], unread: 0, commentCats: [] as CommentCat[], recentNotes: [] as TeamNote[], me: null as string | null };
   }

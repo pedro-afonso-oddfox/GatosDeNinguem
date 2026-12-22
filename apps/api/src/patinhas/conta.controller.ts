@@ -35,6 +35,13 @@ export class ContaController {
     await this.patinhas.signOut(auth);
   }
 
+  /** Lost phone, shared computer: ends the sessions on every device, this one included. */
+  @Post("eu/sair-de-todos")
+  @HttpCode(204)
+  async signOutEverywhere(@Headers("authorization") auth?: string) {
+    await this.patinhas.signOutEverywhere(auth);
+  }
+
   @Get("eu")
   async me(@Headers("authorization") auth?: string) {
     return this.patinhas.painel(await this.patinhas.accountFromHeader(auth));

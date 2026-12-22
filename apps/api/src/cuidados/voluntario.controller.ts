@@ -52,13 +52,13 @@ export class VoluntarioCuidadosController {
     const account = await this.patinhas.accountFromHeader(auth);
     const now = this.care.now();
     const shifts = await this.repo.listShifts({ from: new Date(now.getTime() - 180 * 86_400_000).toISOString() });
-    const duty = volunteerDuty(shifts, account.phone, now);
+    const duty = volunteerDuty(shifts, account.phone, now, !!account.teamRole);
     const by: Author = { name: account.name, accountId: account.id };
     return { account, duty, by, today: this.care.today() };
   }
 
   private requireVolunteer(duty: { isVolunteer: boolean }) {
-    if (!duty.isVolunteer) throw new ForbiddenException("Esta parte é para quem está inscrito nos turnos do gatil.");
+    if (!duty.isVolunteer) throw new ForbiddenException("Esta parte é para a equipa do gatil. Peça a um gestor da associação para o adicionar.");
   }
 
   /** May this person mark or hand over this dose? Today, on their gatil shift, or a request they took. */
