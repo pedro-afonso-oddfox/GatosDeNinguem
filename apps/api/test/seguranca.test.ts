@@ -149,3 +149,71 @@ describe("logs", () => {
     expect(maskContact({ kind: "telemovel", value: "912345678" })).toBe("*****5678");
   });
 });
+
+describe("photo privacy", () => {
+  it("removes where a photo was taken (GPS) and the phone's details before it is published", async () => {
+    const sharp = (await import("sharp")).default;
+    const withGps = await sharp({ create: { width: 64, height: 48, channels: 3, background: { r: 200, g: 120, b: 40 } } })
+      .withExif({ IFD0: { Make: "TelemovelDaAna", Copyright: "Ana Silva" }, IFD3: { GPSLatitudeRef: "N", GPSLatitude: "41/1 44/1 0/1" } })
+      .jpeg().toBuffer();
+    expect((await sharp(withGps).metadata()).exif).toBeDefined();
+    const a = await start();
+    const up = await a.inject({ method: "POST", url: "/uploads", headers: { authorization: `Bearer ${TOKEN}` }, payload: { type: "image/jpeg", data: withGps.toString("base64") } });
+    expect(up.statusCode).toBe(201);
+    const file = await a.inject({ method: "GET", url: new URL(up.json().url).pathname });
+    const meta = await sharp(file.rawPayload).metadata();
+    expect(meta.exif).toBeUndefined();
+    expect(meta.width).toBe(64);
+    expect(file.rawPayload.includes(Buffer.from("TelemovelDaAna"))).toBe(false);
+  });
+});
+
+describe("sessions", () => {
+  async function signIn(a: NestFastifyApplication, codes: string[], contact: string, url = "/conta") {
+    await a.inject({ method: "POST", url: `${url}/codigo`, payload: { contact, name: "Pessoa Teste", consent: true } });
+    const res = await a.inject({ method: "POST", url: `${url}/entrar`, payload: { contact, code: codes.at(-1) } });
+    return res.json().token as string;
+  }
+
+  it("signs a person out on every device at once", async () => {
+    const codes: string[] = [];
+    const a = await start({ rateLimits: false, sendLoginCode: async (_to, code) => { codes.push(code); } });
+    const phone = await signIn(a, codes, "rita@example.pt");
+    const laptop = await signIn(a, codes, "rita@example.pt");
+    const me = (t: string) => a.inject({ method: "GET", url: "/conta/eu", headers: { authorization: `Bearer ${t}` } });
+    expect((await me(phone)).statusCode).toBe(200);
+    expect((await a.inject({ method: "POST", url: "/conta/eu/sair-de-todos", headers: { authorization: `Bearer ${laptop}` } })).statusCode).toBe(204);
+    expect((await me(phone)).statusCode).toBe(401);
+    expect((await me(laptop)).statusCode).toBe(401);
+  });
+
+  it("keeps sessions of the management team to a month", async () => {
+    const codes: string[] = [];
+    let now = new Date("2026-12-22T10:00:00Z");
+    const { InMemoryPatinhasRepository } = await import("../src/patinhas/repository");
+    const patinhas = new InMemoryPatinhasRepository();
+    const a = await start({ rateLimits: false, patinhas, now: () => now, sendLoginCode: async (_to, code) => { codes.push(code); } });
+    await patinhas.saveAccount({ id: "g1", name: "Gestora", email: "gestora@example.pt", showOnWall: false, createdAt: now.toISOString(), consentAt: now.toISOString(), teamRole: "gestor" });
+    const token = await signIn(a, codes, "gestora@example.pt", "/equipa");
+    const team = () => a.inject({ method: "GET", url: "/equipa/eu", headers: { authorization: `Bearer ${token}` } });
+    expect((await team()).statusCode).toBe(200);
+    now = new Date(now.getTime() + 31 * 86_400_000);
+    expect((await team()).statusCode).toBe(401);
+  });
+
+  it("forgets ended sessions and old sign-in codes", async () => {
+    const { InMemoryPatinhasRepository } = await import("../src/patinhas/repository");
+    const repo = new InMemoryPatinhasRepository();
+    const now = new Date("2026-12-22T10:00:00Z");
+    await repo.saveSession({ tokenHash: "velha", accountId: "x", expiresAt: "2026-12-01T00:00:00.000Z" });
+    await repo.saveSession({ tokenHash: "nova", accountId: "x", expiresAt: "2027-01-01T00:00:00.000Z" });
+    await repo.saveLoginCode({ contact: "a", codeHash: "h", expiresAt: "2026-12-20T00:00:00.000Z", attempts: 0, windowStart: "2026-12-20T00:00:00.000Z", sentInWindow: 1 });
+    await repo.saveLoginCode({ contact: "b", codeHash: "h", expiresAt: "2026-12-22T09:00:00.000Z", attempts: 0, windowStart: "2026-12-22T08:45:00.000Z", sentInWindow: 1 });
+    await repo.purgeExpired(now);
+    expect(await repo.getSession("velha")).toBeUndefined();
+    expect(await repo.getSession("nova")).toBeDefined();
+    expect(await repo.getLoginCode("a")).toBeUndefined();
+    // Kept a day, so the daily limit on codes still counts it.
+    expect(await repo.getLoginCode("b")).toBeDefined();
+  });
+});

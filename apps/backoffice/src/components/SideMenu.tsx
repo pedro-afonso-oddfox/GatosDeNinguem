@@ -10,7 +10,7 @@ export type SideMenuCounts = Record<string, { count: number; label: string } | u
  * The links are always in the page; CSS only moves the closed panel off screen.
  */
 export function SideMenu({ groups, currentPath, counts = {}, onLogout }: {
-  groups: MenuGroup[]; currentPath: string; counts?: SideMenuCounts; onLogout?: () => void;
+  groups: MenuGroup[]; currentPath: string; counts?: SideMenuCounts; onLogout?: (everywhere?: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -71,7 +71,12 @@ export function SideMenu({ groups, currentPath, counts = {}, onLogout }: {
             </div>
           ))}
         </nav>
-        {onLogout ? <div className="bo-side__foot"><Button variant="quiet" onClick={onLogout}>Sair</Button></div> : null}
+        {onLogout ? (
+          <div className="bo-side__foot">
+            <Button variant="quiet" onClick={() => onLogout()}>Sair</Button>
+            <Button variant="quiet" onClick={() => onLogout(true)}>Sair em todos os aparelhos</Button>
+          </div>
+        ) : null}
       </aside>
       <TabBar groups={groups} current={current} counts={counts} />
     </>

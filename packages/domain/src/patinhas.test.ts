@@ -139,6 +139,23 @@ describe("signing in", () => {
     expect(parseContact("1234")).toBeUndefined();
   });
 
+  it("limits codes per day too, so one person's code cannot be guessed hour after hour", () => {
+    let t = at.getTime();
+    let stored: Parameters<typeof nextCodeWindow>[0];
+    const sent: boolean[] = [];
+    // Five codes, wait an hour, five more, wait an hour: the 11th of the day is refused.
+    for (let i = 0; i < 11; i++) {
+      if (i === 5 || i === 10) t += 3_600_001;
+      const w = nextCodeWindow(stored, new Date(t));
+      sent.push(w.ok);
+      if (w.ok) stored = { contact: "x", codeHash: "h", expiresAt: new Date(t).toISOString(), attempts: 0, ...w };
+    }
+    expect(sent.filter(Boolean)).toHaveLength(10);
+    expect(sent[10]).toBe(false);
+    // The next day it works again.
+    expect(nextCodeWindow(stored, new Date(at.getTime() + 86_400_001)).ok).toBe(true);
+  });
+
   it("ignores spaces in the code", () => {
     expect(signInVerifySchema.parse({ contact: "912345678", code: "123 456" }).code).toBe("123456");
     expect(signInVerifySchema.safeParse({ contact: "912345678", code: "12345" }).success).toBe(false);

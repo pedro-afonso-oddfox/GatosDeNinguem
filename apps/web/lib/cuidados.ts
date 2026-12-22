@@ -1,6 +1,7 @@
 "use client";
 import {
   buildVolunteerCare,
+  volunteerPhones,
   canHandleDose,
   cantGiveInputSchema,
   defaultCarePrefs,
@@ -240,8 +241,10 @@ function demoClient(): CuidadosClient {
     return { now, account, state, shifts };
   }
   function view(c: ReturnType<typeof context>) {
+    // The demo has no gestores: whoever is on a demo shift counts as added to the team.
+    const onShift = !!c.account?.phone && volunteerPhones(c.shifts, c.now).includes(c.account.phone.replace(/\D/g, "").slice(-9));
     return buildVolunteerCare({
-      account: c.account!, now: c.now, shifts: c.shifts, cats: seedCats, care: seedCatCare, medications: seedMedications,
+      account: { ...c.account!, teamRole: onShift ? "voluntario" : undefined }, now: c.now, shifts: c.shifts, cats: seedCats, care: seedCatCare, medications: seedMedications,
       doses: c.state.doses, tasks: c.state.tasks, appointments, notes: c.state.notes, alerts: c.state.alerts, prefs: c.state.prefs[c.account!.id],
     });
   }

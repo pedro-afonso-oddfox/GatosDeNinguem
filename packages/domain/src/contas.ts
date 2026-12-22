@@ -92,6 +92,8 @@ export type AccountUpdate = z.infer<typeof accountUpdateSchema>;
 export const LOGIN_CODE_MINUTES = 15;
 export const LOGIN_CODE_MAX_ATTEMPTS = 5;
 export const LOGIN_CODES_PER_HOUR = 5;
+/** Also per day, so nobody can keep guessing one person's code hour after hour (at most 50 tries a day). */
+export const LOGIN_CODES_PER_DAY = 10;
 
 /** A code waiting to be typed. Only its hash is stored. */
 export type LoginCode = {
@@ -102,24 +104,32 @@ export type LoginCode = {
   /** When the codes in the current hour started, and how many were sent, to stop floods. */
   windowStart: string;
   sentInWindow: number;
+  /** The same over 24 hours (missing on codes stored before this limit existed). */
+  dayStart?: string;
+  sentInDay?: number;
   /** For new people: the account is only created once the code is right. */
   pending?: { name: string; consentAt: string };
 };
 
 export type SignInError = "muitos-codigos" | "codigo-errado" | "codigo-expirado" | "muitas-tentativas";
 export const signInErrorMessage: Record<SignInError, string> = {
-  "muitos-codigos": "Já pedimos vários códigos na última hora. Espere um pouco e tente outra vez.",
+  "muitos-codigos": "Já pedimos vários códigos há pouco tempo. Espere um pouco (até amanhã, se pediu muitos hoje) e tente outra vez.",
   "codigo-errado": "Esse código não está certo. Veja a mensagem outra vez e tente de novo.",
   "codigo-expirado": "Esse código já não é válido. Peça um código novo.",
   "muitas-tentativas": "Tentou muitas vezes. Peça um código novo.",
 };
 
 /** Decides whether another code may be sent now, and returns the updated counters. */
-export function nextCodeWindow(previous: LoginCode | undefined, now: Date): { ok: true; windowStart: string; sentInWindow: number } | { ok: false } {
+export function nextCodeWindow(previous: LoginCode | undefined, now: Date): { ok: true; windowStart: string; sentInWindow: number; dayStart: string; sentInDay: number } | { ok: false } {
   const hourAgo = now.getTime() - 3_600_000;
-  if (!previous || new Date(previous.windowStart).getTime() <= hourAgo) return { ok: true, windowStart: now.toISOString(), sentInWindow: 1 };
+  const dayAgo = now.getTime() - 86_400_000;
+  const prevDayStart = previous?.dayStart ?? previous?.windowStart;
+  const newDay = !previous || !prevDayStart || new Date(prevDayStart).getTime() <= dayAgo;
+  const day = newDay ? { dayStart: now.toISOString(), sentInDay: 1 } : { dayStart: prevDayStart!, sentInDay: (previous!.sentInDay ?? previous!.sentInWindow) + 1 };
+  if (day.sentInDay > LOGIN_CODES_PER_DAY) return { ok: false };
+  if (!previous || new Date(previous.windowStart).getTime() <= hourAgo) return { ok: true, windowStart: now.toISOString(), sentInWindow: 1, ...day };
   if (previous.sentInWindow >= LOGIN_CODES_PER_HOUR) return { ok: false };
-  return { ok: true, windowStart: previous.windowStart, sentInWindow: previous.sentInWindow + 1 };
+  return { ok: true, windowStart: previous.windowStart, sentInWindow: previous.sentInWindow + 1, ...day };
 }
 
 /** Checks a typed code against the stored one. `matches` compares hashes in constant time. */

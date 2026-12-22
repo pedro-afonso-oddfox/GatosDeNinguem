@@ -15,7 +15,7 @@
     "@gn/seo": "workspace:*",
     "@gn/ui": "workspace:*",
     "@tanstack/react-query": "5.104.5",
-    "fflate": "0.8.2",
+    "fflate": "0.8.4",
     "react": "19.1.10",
     "react-dom": "19.1.10",
     "react-router-dom": "7.18.7"

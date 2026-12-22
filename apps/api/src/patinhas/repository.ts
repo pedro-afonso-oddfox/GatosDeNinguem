@@ -32,6 +32,10 @@ export interface PatinhasRepository {
   getSession(tokenHash: string): Promise<Session | undefined>;
   saveSession(session: Session): Promise<void>;
   deleteSession(tokenHash: string): Promise<void>;
+  /** Signs the person out everywhere (a lost phone, a shared computer). */
+  deleteSessionsOf(accountId: string): Promise<void>;
+  /** Data minimisation: forgets sessions that ended and sign-in codes no longer needed (a day after they expired). */
+  purgeExpired(now: Date): Promise<void>;
 
   listEntries(filter?: { accountId?: string; from?: string; to?: string }): Promise<PatinhasEntry[]>;
   addEntry(entry: PatinhasEntry): Promise<void>;
@@ -84,6 +88,12 @@ export class InMemoryPatinhasRepository implements PatinhasRepository {
   async getSession(tokenHash: string) { const s = this.sessions.get(tokenHash); return s && clone(s); }
   async saveSession(s: Session) { this.sessions.set(s.tokenHash, clone(s)); }
   async deleteSession(tokenHash: string) { this.sessions.delete(tokenHash); }
+  async deleteSessionsOf(accountId: string) { for (const [k, s] of this.sessions) if (s.accountId === accountId) this.sessions.delete(k); }
+  async purgeExpired(now: Date) {
+    for (const [k, s] of this.sessions) if (new Date(s.expiresAt) <= now) this.sessions.delete(k);
+    const dayAgo = now.getTime() - 86_400_000;
+    for (const [k, c] of this.codes) if (new Date(c.expiresAt).getTime() <= dayAgo) this.codes.delete(k);
+  }
 
   async listEntries(f: { accountId?: string; from?: string; to?: string } = {}) {
     return this.entries

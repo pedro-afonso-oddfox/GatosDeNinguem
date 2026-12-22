@@ -14,3 +14,4 @@ overrides:
   postcss: ^8.5.34
   ws: ^8.23.1
   effect: ^3.22.6
+  semver: ^7.8.6

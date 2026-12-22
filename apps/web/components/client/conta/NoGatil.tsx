@@ -86,8 +86,8 @@ export function NoGatil() {
     return (
       <div className="gn-stack gn-stack--l gatil">
         {flash ? <Notice tone={flash.tone} title={flash.text} /> : null}
-        <Notice tone="info" title="Ainda não está num turno do gatil">
-          <HowToJoin phoneMissing={care.phoneMissing} onTryDemo={() => { tryAsDemoVolunteer(); void load(); }} />
+        <Notice tone="info" title={care.signedUp ? "Falta a equipa adicioná-lo" : "Ainda não está num turno do gatil"}>
+          <HowToJoin phoneMissing={care.phoneMissing} signedUp={care.signedUp} onTryDemo={() => { tryAsDemoVolunteer(); void load(); }} />
         </Notice>
         <JoinShift care={care} act={act} />
       </div>
@@ -374,14 +374,16 @@ function MutePrefs({ care, act }: { care: VolunteerCare; act: Act }) {
 const DEMO = process.env.NEXT_PUBLIC_CONTAS_DEMO === "1";
 
 /** How someone who is not on a gatil shift yet gets their account linked to one. */
-function HowToJoin({ phoneMissing, onTryDemo }: { phoneMissing: boolean; onTryDemo?: () => void }) {
+function HowToJoin({ phoneMissing, signedUp, onTryDemo }: { phoneMissing: boolean; signedUp?: boolean; onTryDemo?: () => void }) {
   return (
     <>
       <p>
-        Quem vai tratar dos gatos ao gatil vê aqui que gatos medicar, onde está cada um e como tratar dele, e marca “Já dei” em cada dose.
-        {phoneMissing
-          ? " Para isso, entre com o seu telemóvel em vez do email: é por ele que ligamos a conta aos turnos."
-          : " Inscreva-se num turno em baixo e a página abre logo com os gatos desse dia."}
+        Quem trata dos gatos no gatil vê aqui que gatos medicar, onde está cada um e como tratar dele, e marca “Já dei” em cada dose.
+        {signedUp
+          ? " Já está inscrito num turno. Para ver aqui os gatos e a medicação, falta um gestor da associação adicioná-lo à equipa. É para proteger a informação dos gatos e da equipa."
+          : phoneMissing
+            ? " Para isso, entre com o seu telemóvel em vez do email: é por ele que ligamos a conta aos turnos."
+            : " Inscreva-se num turno em baixo. Depois, um gestor da associação adiciona-o à equipa e passa a ver aqui os gatos de cada turno."}
       </p>
       {DEMO && onTryDemo ? (
         <div className="action-row">
@@ -479,7 +481,7 @@ export function GatilResumo() {
     return (
       <section className="gatil__resumo" aria-labelledby="painel-gatil">
         <h2 id="painel-gatil">No gatil</h2>
-        <HowToJoin phoneMissing={care.phoneMissing} />
+        <HowToJoin phoneMissing={care.phoneMissing} signedUp={care.signedUp} />
         <a className="gn-btn gn-btn--primary" href="/conta/gatil"><span>Abrir o meu turno no gatil</span></a>
       </section>
     );

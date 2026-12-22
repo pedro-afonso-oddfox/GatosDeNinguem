@@ -46,6 +46,8 @@ export interface ContaClient {
   finishQuiz(): Promise<{ counted: boolean; points?: number }>;
   redeem(partnerId: string, perkId: string): Promise<Result<{ redemption: Redemption }>>;
   signOut(): Promise<void>;
+  /** Ends the session on every device (lost phone, shared computer), this one included. */
+  signOutEverywhere(): Promise<void>;
   deleteAccount(): Promise<void>;
   /** Demo only: pretend the team confirmed something, to see points, levels and badges move. */
   simulate?(action: EarnAction): Promise<void>;
@@ -141,6 +143,7 @@ function httpClient(): ContaClient {
       } catch { return fail(OFFLINE); }
     },
     async signOut() { await call("POST", "sair").catch(() => undefined); rememberSignedIn(null); },
+    async signOutEverywhere() { await call("POST", "eu/sair-de-todos").catch(() => undefined); rememberSignedIn(null); },
     async deleteAccount() { await call("DELETE", "eu"); rememberSignedIn(null); },
   };
 }
@@ -267,6 +270,7 @@ function demoClient(): ContaClient {
       saveDemo(state);
       rememberSignedIn(null);
     },
+    async signOutEverywhere() { await this.signOut(); },
     async deleteAccount() {
       const state = loadDemo();
       const id = state.signedIn;

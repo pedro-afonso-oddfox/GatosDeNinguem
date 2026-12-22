@@ -435,7 +435,7 @@ test.describe("no gatil: the volunteer's shift", () => {
     const code = (await page.getByText(/Demonstração: o código é/).textContent())!.match(/\d{6}/)![0];
     await page.getByLabel("Código").fill(code);
     await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sair", exact: true })).toBeVisible();
   }
 
   test("a volunteer on today's shift sees what to give, asks for help, and another volunteer takes it", async ({ page }) => {
@@ -463,7 +463,7 @@ test.describe("no gatil: the volunteer's shift", () => {
 
     // João takes the request; the line about it now says it is solved.
     await page.goto("/conta");
-    await page.getByRole("button", { name: "Sair" }).click();
+    await page.getByRole("button", { name: "Sair", exact: true }).click();
     await signIn(page, "913000002");
     await page.goto("/conta/gatil");
     const request = page.locator(".gatil__pedido", { hasText: "Tobias" });
@@ -537,7 +537,7 @@ test.describe("no gatil: the volunteer's shift", () => {
 
     // João is not looking after Mia, but an urgent comment reaches everyone.
     await page.goto("/conta");
-    await page.getByRole("button", { name: "Sair" }).click();
+    await page.getByRole("button", { name: "Sair", exact: true }).click();
     await signIn(page, "913000002");
     await page.goto("/conta/gatil");
     await expect(page.locator(".gatil__grupo", { hasText: "Mia" }).getByText(/URGENTE: Sobre Mia \(Colónia\)/)).toBeVisible();

@@ -44,6 +44,25 @@ describe.runIf(Boolean(url))("PrismaPatinhasRepository", () => {
     expect((await repo.getLoginCode("email:x@y.pt"))?.attempts).toBe(2);
   });
 
+  it("signs out everywhere and forgets ended sessions and old codes", async () => {
+    await repo.saveSession({ tokenHash: "t-a", accountId: "conta-2", expiresAt: "2030-01-01T00:00:00.000Z" });
+    await repo.saveSession({ tokenHash: "t-b", accountId: "conta-2", expiresAt: "2030-01-01T00:00:00.000Z" });
+    await repo.deleteSessionsOf("conta-2");
+    expect(await repo.getSession("t-a")).toBeUndefined();
+    expect(await repo.getSession("t-b")).toBeUndefined();
+
+    const now = new Date("2026-12-22T10:00:00Z");
+    await repo.saveSession({ tokenHash: "t-velha", accountId: "conta-1", expiresAt: "2026-12-01T00:00:00.000Z" });
+    await repo.saveSession({ tokenHash: "t-nova", accountId: "conta-1", expiresAt: "2027-01-01T00:00:00.000Z" });
+    await repo.saveLoginCode({ contact: "velho@x.pt", codeHash: "h", expiresAt: "2026-12-20T00:00:00.000Z", attempts: 0, windowStart: "2026-12-20T00:00:00.000Z", sentInWindow: 1 });
+    await repo.saveLoginCode({ contact: "novo@x.pt", codeHash: "h", expiresAt: "2026-12-22T09:00:00.000Z", attempts: 0, windowStart: "2026-12-22T08:45:00.000Z", sentInWindow: 1 });
+    await repo.purgeExpired(now);
+    expect(await repo.getSession("t-velha")).toBeUndefined();
+    expect(await repo.getSession("t-nova")).toBeDefined();
+    expect(await repo.getLoginCode("velho@x.pt")).toBeUndefined();
+    expect(await repo.getLoginCode("novo@x.pt")).toBeDefined();
+  });
+
   it("deletes a person, their sessions and the link to their points", async () => {
     await repo.deleteAccount("conta-2");
     expect(await repo.getAccount("conta-2")).toBeUndefined();

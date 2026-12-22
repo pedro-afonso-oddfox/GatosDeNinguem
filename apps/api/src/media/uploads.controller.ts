@@ -65,7 +65,7 @@ export async function storePhotoBytes(store: PhotoStore, type: keyof typeof phot
   if (bytes.length > MAX_UPLOAD_BYTES) throw new BadRequestException("A fotografia é demasiado grande (máximo 6 MB).");
   if (!looksLike(type, bytes)) throw new BadRequestException("O ficheiro não parece ser uma fotografia.");
   const name = `${randomUUID()}.${photoTypes[type]}`;
-  await store.save(name, type, bytes);
+  await store.save(name, type, await withoutMetadata(type, bytes));
   return { url: `${base}/uploads/${name}` };
 }
 
@@ -79,4 +79,24 @@ function looksLike(type: keyof typeof photoTypes, b: Buffer) {
   if (type === "image/jpeg") return b[0] === 0xff && b[1] === 0xd8;
   if (type === "image/png") return b.subarray(0, 4).toString("hex") === "89504e47";
   return b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP";
+}
+
+/**
+ * Photos from phones carry where and when they were taken (GPS in EXIF), the phone's model and sometimes the owner's
+ * name. None of it belongs on a public site, so a photo that has any is saved again without it, upright.
+ * Photos without such data are kept exactly as sent.
+ */
+export async function withoutMetadata(type: keyof typeof photoTypes, bytes: Buffer): Promise<Buffer> {
+  const sharp = (await import("sharp")).default;
+  let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
+  try {
+    meta = await sharp(bytes, { limitInputPixels: 40_000_000 }).metadata();
+  } catch {
+    return bytes; // not readable as an image: nothing that a browser would show either
+  }
+  if (!meta.exif && !meta.xmp && !meta.iptc) return bytes;
+  const image = sharp(bytes, { limitInputPixels: 40_000_000 }).rotate().keepIccProfile();
+  if (type === "image/png") return image.png().toBuffer();
+  if (type === "image/webp") return image.webp({ quality: 90 }).toBuffer();
+  return image.jpeg({ quality: 90, mozjpeg: true }).toBuffer();
 }

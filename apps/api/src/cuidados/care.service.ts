@@ -4,13 +4,11 @@ import {
   careRound,
   isMuted,
   lisbonNow,
-  normalizePhone,
   noteAlert,
   noteWhenProblem,
   taskAlert,
   visitNoteInputSchema,
   withUrgency,
-  volunteerPhones,
   type Author,
   type CareAlert,
   type CareAlertDraft,
@@ -156,8 +154,8 @@ export class CareService {
    * who silenced it (everything, its kind or its cat): by email, and as a notification on each phone they turned it on.
    */
   async tellVolunteers(alert: CareAlert, by: Author) {
-    const phones = new Set(volunteerPhones(await this.repo.listShifts(), this.now()));
-    const people = (await this.accounts.listAccounts()).filter((a) => (a.teamRole || (a.phone && phones.has(normalizePhone(a.phone)))) && a.id !== by.accountId);
+    // Only the team: alerts carry the cats' health, and anyone may sign up for a shift on the public site.
+    const people = (await this.accounts.listAccounts()).filter((a) => a.teamRole && a.id !== by.accountId);
     const recipients: Account[] = [];
     for (const person of people) {
       const prefs = await this.repo.getCarePrefs(person.id);

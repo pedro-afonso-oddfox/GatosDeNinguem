@@ -5,8 +5,14 @@ O que protege o site, a gestão e a API, e o que ainda depende de configuração
 ## O que já está no código
 
 **Entrar na conta**
-- Sem palavras-passe: código de 6 dígitos por email/SMS, válido 15 minutos, no máximo 5 tentativas por código e 5 códigos por hora por contacto. Só se guarda o resumo (hash) do código.
+- Sem palavras-passe: código de 6 dígitos por email/SMS, válido 15 minutos, no máximo 5 tentativas por código, 5 códigos por hora e 10 por dia por contacto (no máximo 50 palpites por dia). Só se guarda o resumo (hash) do código.
 - A sessão é um token aleatório de 256 bits; a base de dados só guarda o seu hash. No site fica num cookie `httpOnly`, `Secure`, `SameSite=Lax`, que o JavaScript da página não consegue ler.
+- Sessões de quem está na equipa duram 30 dias (as outras, 180). "Sair" na gestão termina a sessão também no servidor, e "Sair em todos os aparelhos" (site e gestão) termina-as todas, para um telemóvel perdido.
+- Sessões terminadas e códigos com mais de um dia são apagados de hora a hora.
+
+**Dados dos gatos e da equipa**: a medicação, as notas e os alertas do gatil só aparecem a quem um gestor adicionou em Equipa › Pessoas com acesso. Inscrever-se num turno no site, que qualquer pessoa pode fazer, já não chega; os alertas também só vão para a equipa.
+
+**Fotos**: antes de guardar uma foto apagamos a localização GPS, o modelo do telemóvel e outros dados escondidos (EXIF, XMP, IPTC).
 - A palavra-passe da gestão (`ADMIN_TOKEN`) é comparada em tempo constante.
 
 **Limites por visitante** (`apps/api/src/common/security.ts`)
@@ -40,9 +46,11 @@ O site chama a API a partir do seu servidor, por isso envia o endereço do visit
 
 - **zod 3** tem um aviso (memória com coleções enormes). O limite de 256 KB por pedido torna-o inofensivo aqui; a passagem a zod 4 é um trabalho à parte.
 - **vitest 3 / tinypool / deepmerge-ts**: só ferramentas de teste e da linha de comandos do Prisma, nunca correm no servidor nem com dados de visitantes. Atualizar com o vitest 4.
-- **Quem é voluntário**: hoje, quem se inscreve num turno do gatil no site e entra com esse telemóvel vê a área "No gatil" (medicação, notas). Se a equipa quiser, as inscrições novas podem passar a precisar de confirmação de um gestor.
+- **Registo de atividade**: as alterações feitas com sessão pessoal ficam com o nome de quem as fez, mas ainda não há uma página com o histórico de quem mudou o quê.
 - **Saber se um contacto tem conta**: pedir um código diz se é preciso nome (conta nova). É o preço de um registo simples; pode esconder-se pedindo sempre o nome.
 - **Uma palavra-passe partilhada na gestão**: o próximo passo é contas por gestor (com código por email, como no site) e registo de quem mudou o quê.
+
+Problemas de segurança podem ser comunicados em `/.well-known/security.txt` (aponta para o formulário de contacto).
 
 ## Do lado da associação
 

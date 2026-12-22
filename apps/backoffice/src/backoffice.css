@@ -112,7 +112,7 @@ body.bo-menu-open { overflow: hidden; }
 .bo-side__link:hover { background: var(--gn-sand); }
 .bo-side__link[aria-current="page"] { background: var(--gn-ink); color: var(--gn-surface); font-weight: 650; }
 .bo-side__count { min-width: 1.5rem; padding: 0 0.4rem; border-radius: 999px; background: var(--gn-accent); color: var(--gn-ink); font-size: 0.8125rem; font-weight: 700; line-height: 1.5rem; text-align: center; font-variant-numeric: tabular-nums; }
-.bo-side__foot { padding: 0.75rem 1.5rem 1.25rem; border-top: 1px solid var(--gn-line); }
+.bo-side__foot { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; padding: 0.75rem 1.5rem 1.25rem; border-top: 1px solid var(--gn-line); }
 @media (prefers-reduced-motion: reduce) { .bo-side, .bo-side[data-open], .bo-side__backdrop { transition: none; } }
 @media (min-width: 64rem) {
   .bo-topbar, .bo-side__backdrop { display: none; }
