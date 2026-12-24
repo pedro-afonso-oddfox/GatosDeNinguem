@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { seedRedirects, type Redirect } from "@gn/domain";
 import { findRedirect } from "@gn/seo";
 import { switchedOffRedirect } from "@/lib/features";
-import { isPortugueseOnly, localize, splitLang } from "@/lib/i18n/config";
+import { isPortugueseOnly, isUnknownFirstSegment, localize, splitLang } from "@/lib/i18n/config";
 
 /**
  * Redirects managed in the back office (e.g. old Wix URLs → new pages).
@@ -23,6 +23,9 @@ async function redirects(): Promise<Redirect[]> {
   return cache?.redirects ?? [];
 }
 
+/** Deeper than any page of the site, so it matches none of them. */
+const NOT_FOUND_PATH = "/nao-existe/nao-existe/nao-existe/nao-existe/nao-existe/nao-existe";
+
 export async function middleware(request: NextRequest) {
   // Pages of parts that are switched off (FEATURES) send their old links somewhere useful.
   // Also under /en, /es and /fr, to the same page in that language.
@@ -32,6 +35,9 @@ export async function middleware(request: NextRequest) {
   const off = switchedOffRedirect(path);
   if (off) return NextResponse.redirect(new URL(localize(off, lang), request.url), 307);
   const match = findRedirect(await redirects(), request.nextUrl.pathname);
+  // "/adocao" or "/xx/adotar" would otherwise open app/[lang] with a language that does not exist, which can only
+  // answer with Next.js's plain 404. An address that matches no page gets the site's own (app/global-not-found.tsx).
+  if (!match && isUnknownFirstSegment(request.nextUrl.pathname)) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
   if (!match) return NextResponse.next();
   const target = new URL(match.to, request.url);
   return NextResponse.redirect(target, match.permanent ? 308 : 307);

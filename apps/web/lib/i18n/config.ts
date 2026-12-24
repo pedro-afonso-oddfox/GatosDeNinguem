@@ -32,6 +32,26 @@ export function localize(href: string, lang: Lang): string {
   return href === "/" ? `/${lang}` : href.startsWith("/?") || href.startsWith("/#") ? `/${lang}${href.slice(1)}` : `/${lang}${href}`;
 }
 
+/**
+ * The first part of every address the site answers besides /en, /es and /fr: the Portuguese pages (app/(pt), kept
+ * in step by lib/i18n/i18n.test.ts) and what is served next to them.
+ */
+export const siteRoots: readonly string[] = [
+  "adotar", "ajudar", "apadrinhar", "conta", "contactos", "cookies", "doar", "finais-felizes", "gatos", "loja", "noticias",
+  "parceiros", "patinhas", "privacidade", "sobre", "sos",
+  "admin", "api", "_next", "demo", "email", "equipa", "fotos", "gato",
+];
+
+/**
+ * True for an address whose first part is neither a language nor one of the site's: "/adocao", "/de/adotar".
+ * Files ("/icon.svg") are left alone.
+ */
+export function isUnknownFirstSegment(pathname: string): boolean {
+  const first = pathname.split("/")[1] ?? "";
+  if (!first || /\.[a-z0-9]+$/i.test(pathname)) return false;
+  return !otherLangs.includes(first as OtherLang) && !siteRoots.includes(first);
+}
+
 /** The language of a site path and the path without its prefix: "/en/adotar" → ["en", "/adotar"]. */
 export function splitLang(pathname: string): [Lang, string] {
   const m = /^\/(en|es|fr)(?=\/|$)/.exec(pathname);
