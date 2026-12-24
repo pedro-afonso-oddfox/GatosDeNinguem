@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JavaScript script
 import { twins } from "../../scripts/lang-pages.mjs";
-import { isPortugueseOnly, localize, splitLang } from "./config";
+import { readdirSync } from "node:fs";
+import { isPortugueseOnly, isUnknownFirstSegment, localize, siteRoots, splitLang } from "./config";
 import { catFilters, contactTopics, describeAlertFilters, eventWhen, translateError } from "./labels";
 import { i18nFor } from "./t";
 
@@ -68,5 +69,21 @@ describe("pages under /en, /es and /fr", () => {
       expect(existsSync(path), path).toBe(true);
       expect(readFileSync(path, "utf8"), path).toBe(body);
     }
+  });
+
+  it("know every Portuguese page's first segment, so other addresses get the site's 404 page", () => {
+    const roots = readdirSync("app/(pt)", { withFileTypes: true }).filter((d) => d.isDirectory() && !/^[([_]/.test(d.name)).map((d) => d.name);
+    for (const r of roots) expect(siteRoots, r).toContain(r);
+    for (const p of ["/", "/en", "/fr/adotar", "/adotar", "/gatos/neve", "/admin/gatos", "/icon.svg", "/loja/caneca.webp"]) expect(isUnknownFirstSegment(p), p).toBe(false);
+    for (const p of ["/adocao", "/de/adotar", "/xyz"]) expect(isUnknownFirstSegment(p), p).toBe(true);
+  });
+
+  it("never use dynamicParams = false, which turns them all into 404 once the back office saves", () => {
+    // Next.js 15: after revalidateTag, pages under a segment with dynamicParams = false are rebuilt as
+    // "not found" and served that way from the cache (December 2026). app/[lang]/layout.tsx checks the language itself.
+    const layout = readFileSync("app/[lang]/layout.tsx", "utf8");
+    expect(layout).not.toMatch(/export const dynamicParams = false/);
+    expect(layout).toMatch(/notFound\(\)/);
+    for (const { path } of twins() as { path: string }[]) expect(readFileSync(path, "utf8"), path).not.toMatch(/dynamicParams = false/);
   });
 });
